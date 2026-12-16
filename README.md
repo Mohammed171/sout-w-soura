@@ -1,0 +1,110 @@
+# أرشيف صوت وصورة · Sout w Soura archive
+
+أرشيف ثنائي اللغة لأمسيات «صوت وصورة»: كل أمسية صانع أغنية مصري واحد، تغنّي الفرقة أغانيه، ويتحدث أفراد من عائلته عنه، وتُعلَّق لوحات محمد عبد الله لصاحب الليلة ودائرته ثم تُهدى إلى العائلة.
+
+A bilingual archive for **Sout w Soura** («Visuals in Sounds»): concert evenings, one Egyptian songwriter at a time. The band performs that figure's songs, members of the family speak about them, and Mohamed Abdella's portraits of the figure and their circle hang in the room before going to the family as a gift.
+
+**Live:** https://mohammed171.github.io/sout-w-soura/
+
+![الصفحة الرئيسية](screenshots/home.png)
+
+---
+
+## ما في الأرشيف · What is in it
+
+| | |
+|---|---|
+| **أمسيات** | صفحة لكل أمسية: العنوان، التاريخ، المكان، صاحب الليلة، الفرقة وقائدها، من تحدث من العائلة، اللوحات، الصور، والصحافة. |
+| **أغانٍ** | داخل كل أمسية: العنوان، الأداء الأصلي، التلحين، الكلمات، السنة، وملاحظة عن توزيع الفرقة. |
+| **أسماء** | صاحب الليلة، الملحّنون، الشعراء، أعضاء الفرقة — كل اسم كيان له صفحة تجمع كل ما يتصل به. |
+| **بحث** | بحث عربي وإنجليزي يتجاهل الهمزات والتشكيل والتاء المربوطة: «ام كلثوم» تجد «أم كلثوم». |
+| **وثيقة الطباعة** | وثيقة A4 لكل أمسية: غلاف، برنامج، الأغاني، اللوحات، الصور — تُطبع أو تُحفظ PDF من نافذة الطباعة. |
+| **تحرير** | إضافة وتعديل الأمسيات والأغاني والأسماء واللوحات والصور من المتصفح، مع نسخ احتياطي JSON. |
+
+Everything lives in the browser. There is no account, no server and no build step: open the page and work. Photographs are compressed on the device before they are stored.
+
+![صفحة الأمسية](screenshots/edition.png)
+
+---
+
+## الأمسيات المسجَّلة · The evenings recorded
+
+**١ · «روح الست» — أم كلثوم والناس حواليها**
+مارس ٢٠٢٦ · مشكاة للثقافة والفن، القاهرة · فرقة حبايبنا بقيادة المايسترو ماجد سليمان.
+دائرة الست: محمد القصبجي، أحمد رامي، زكريا أحمد، بيرم التونسي.
+صحافة: [الأهرام أونلاين](https://english.ahram.org.eg/UI/Front/Inner.aspx?NewsContentID=564248).
+
+**٢ · «سحر الغنا بصحبة بليغ وحمزة» — بليغ حمدي ومحمد حمزة**
+٢٧ نوفمبر ٢٠٢٦ · القاهرة ٣٠، القاهرة. تحدث أفراد من عائلة بليغ حمدي وعائلة محمد حمزة.
+
+**٣ · محمد عبد الوهاب — الليلة القادمة**
+القاهرة ٣٠. العنوان والتاريخ لم يُحددا بعد.
+
+---
+
+## من أين جاءت البيانات · Where the data comes from
+
+The seed in `assets/js/seed.js` holds only what Mohamed described about the two evenings that happened and the one that is coming: titles, dates, venues, the honoured figures, the band and its leader, the circle of the first evening, the families who spoke, and the Ahram Online link he supplied.
+
+**Nothing was invented.** The setlists are not known to the archive, so every edition starts with **an empty song list**, ready to be filled. The paintings and the photographs start empty too: there are no stock images and no placeholder artwork anywhere in this repository.
+
+If a fact is missing from a page, the page says so («لم يُسجَّل بعد» / "not recorded yet") instead of guessing.
+
+---
+
+## كيف تستخدمه · How to use it
+
+1. **أمسية جديدة** — زر «+ أمسية» أعلى الصفحة. العنوان والتاريخ والمكان، ثم اختر صاحب الليلة والفرقة من قائمة الأسماء.
+2. **أغنية** — داخل صفحة الأمسية، «+ أغنية»: اسم الأغنية، صاحبها الأصلي، الملحّن، الشاعر، السنة، وملاحظة عن توزيع الفرقة لها. أي اسم غير موجود في القائمة يُضاف من زر «+ شخص» داخل النموذج نفسه.
+3. **لوحة** — «+ لوحة»: صورة اللوحة، الخامة، المقاس، السنة، ومصيرها (عُرضت / أُهديت / بيعت).
+4. **صور** — «+ صور»: اختر عدة صور مرة واحدة، ولكل صورة تعليق.
+5. **وثيقة الطباعة** — زر «وثيقة الطباعة» في صفحة الأمسية، ثم «طباعة» واختر «حفظ كـ PDF» أو الطابعة. المقاس A4.
+6. **نسخة احتياطية** — صفحة «النسخ والبيانات»: تنزيل ملف JSON يحمل كل شيء بما فيه الصور، واستعادته على جهاز آخر.
+
+![الوثيقة](screenshots/pack.png)
+
+---
+
+## التشغيل محلياً · Run it locally
+
+No build step, no dependencies. Any static file server works:
+
+```bash
+python3 -m http.server 8080
+# then open http://127.0.0.1:8080/
+```
+
+ES modules need `http://`, not `file://`.
+
+---
+
+## البنية · Structure
+
+```
+index.html              the shell: header, main, footer
+assets/app.css          the whole design, including the A4 print rules
+assets/icon.svg         the mark
+assets/js/app.js        router, views, forms, IndexedDB wiring
+assets/js/print.js      the documentation pack (cover, programme, songs, paintings, photographs)
+assets/js/db.js         IndexedDB wrapper (meta, people, editions, songs, works, photos)
+assets/js/seed.js       the two evenings and the next one, as facts only
+assets/js/normalize.js  Arabic normalisation for search
+assets/js/i18n.js       Arabic and English copy
+```
+
+Data model, in one line each: an **edition** holds dates, venue, honoured people, band, speakers, notes, links and lists of songs, works and photographs; a **song** belongs to an edition and points at three people (composer, lyricist, original performer); a **person** carries roles (honoured, composer, lyricist, performer, band, family) and is referenced by editions and songs; a **work** is a painting with an optional photograph; a **photo** is a compressed blob with a thumbnail.
+
+---
+
+## ملاحظات وحدود · Notes and limits
+
+- **جهاز واحد**: البيانات في متصفح واحد على جهاز واحد. لا مزامنة ولا حساب. النسخة الاحتياطية هي وسيلة النقل.
+- **الصور**: تُضغط في الجهاز (الحد الأقصى ١٦٠٠ بكسل، JPEG) وتُحفظ في IndexedDB.
+- **الطباعة**: أُعدّت الوثيقة لمقاس A4؛ استخدم «حفظ كـ PDF» في نافذة الطباعة للحصول على ملف جاهز للإرسال.
+- **اللغة**: العربية افتراضياً من اليمين إلى اليسار، والإنجليزية بزر واحد. الوثيقة تُطبع بلغة الواجهة الحالية، وتحمل العنوان باللغتين على الغلاف.
+
+---
+
+## Licence
+
+MIT © 2026 Mohamed Abdella — see [LICENSE](LICENSE).

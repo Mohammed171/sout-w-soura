@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>أرشيف صوت وصورة · Sout w Soura Archive</title>
+<meta name="description" content="أرشيف صوت وصورة: أمسيات غنائية ولوحات، لكل أمسية صانع أغنية مصري وعائلته وفرقة ولوحات. Sout w Soura archive: concert and painting evenings, one Egyptian songwriter at a time." />
+<meta name="theme-color" content="#f6f1e6" />
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="assets/icon.svg" />
+<link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+
+<a class="skip" href="#view">تجاوز إلى المحتوى</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/" aria-label="أرشيف صوت وصورة">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <rect x="2.5" y="6.5" width="27" height="19" rx="1.5"></rect>
+          <path d="M9 20.5c2.2-3.2 2.2-5.8 0-9M13.5 22c3.4-4.6 3.4-8.4 0-13M18.5 22c3.4-4.6 3.4-8.4 0-13M23 20.5c2.2-3.2 2.2-5.8 0-9"></path>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-ar">صوت وصورة</span>
+        <span class="brand-en">Sout w Soura</span>
+      </span>
+    </a>
+
+    <nav class="nav" id="nav" aria-label="التنقل">
+      <a href="#/" data-nav="home">الأمسيات</a>
+      <a href="#/people" data-nav="people">الناس</a>
+      <a href="#/search" data-nav="search">بحث</a>
+      <a href="#/data" data-nav="data">النسخ والبيانات</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="btn btn-quiet btn-lang" id="langBtn" type="button" aria-label="Switch language">EN</button>
+      <button class="btn btn-accent" id="addEditionBtn" type="button" hidden>+ أمسية</button>
+      <button class="btn btn-quiet btn-menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav" aria-label="القائمة">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<footer class="site-foot">
+  <div class="site-foot-inner">
+    <p class="foot-series">أرشيف صوت وصورة · Sout w Soura archive</p>
+    <p class="foot-line" data-i18n="footLine">مشروع فرقة ولوحات لمحمد عبد الله. كل ما في هذا الأرشيف يُحفظ في متصفحك وحده.</p>
+  </div>
+</footer>
+
+<div id="dialogHost"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
