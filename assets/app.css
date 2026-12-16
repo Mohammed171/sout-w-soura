@@ -515,3 +515,85 @@ html[dir="ltr"] .chip-x { padding: 2px 9px 2px 4px; }
 
 /* inline latin names inside the pack, isolated from the Arabic run */
 .sheet .en { font-family: var(--font-en); font-size: .82em; color: #6f6a5c; letter-spacing: .02em; }
+
+/* ------------------------------------------------------- the gallery side */
+
+.rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: clamp(14px, 2.4vw, 24px); }
+.room-card { display: flex; flex-direction: column; text-decoration: none; color: inherit; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--paper-2); }
+.room-card:hover { border-color: var(--line-2); }
+.room-card .rc-cover { aspect-ratio: 4 / 3; background: var(--paper-3); overflow: hidden; display: grid; place-items: center; }
+.room-card .rc-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+.room-card:hover .rc-cover img { transform: scale(1.02); }
+.room-card .rc-cover .rc-empty { color: var(--ink-3); font-size: .8rem; }
+.room-card .rc-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 3px; }
+.room-card .rc-title { font-family: var(--font-ar); font-size: 1.08rem; font-weight: 700; }
+html[dir="ltr"] .room-card .rc-title { font-family: var(--font-en); }
+.room-card .rc-meta { font-size: .78rem; color: var(--ink-3); }
+.room-card .rc-text { font-size: .86rem; color: var(--ink-2); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.room-hero { max-width: 62ch; }
+.room-hero h1 { font-size: clamp(1.9rem, 5.4vw, 2.9rem); margin: 0 0 10px; }
+.room-hero .room-text { color: var(--ink-2); font-size: 1.02rem; margin-top: 14px; white-space: pre-line; }
+
+.gallery { columns: 2; column-gap: clamp(18px, 3vw, 34px); }
+.gallery > * { break-inside: avoid; margin: 0 0 clamp(18px, 3vw, 34px); }
+@media screen and (max-width: 700px) { .gallery { columns: 1; } }
+.plate { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; }
+.plate .pl-img { background: var(--paper-3); border-radius: 2px; overflow: hidden; display: grid; place-items: center; }
+.plate .pl-img img { width: 100%; height: auto; display: block; }
+.plate .pl-img .pl-none { padding: 40px 10px; color: var(--ink-3); font-size: .8rem; }
+.plate .pl-cap { display: flex; flex-direction: column; gap: 2px; }
+.plate .pl-title { font-family: var(--font-ar); font-size: 1rem; font-weight: 600; }
+html[dir="ltr"] .plate .pl-title { font-family: var(--font-en); }
+.plate .pl-meta { font-size: .78rem; color: var(--ink-3); }
+.plate:hover .pl-title { color: var(--accent); }
+
+.work-figure { margin: 0; }
+.work-figure img { width: 100%; height: auto; border-radius: 2px; background: var(--paper-3); }
+.work-caption { margin-top: 16px; max-width: 60ch; }
+.work-caption .wc-title { font-family: var(--font-ar); font-size: 1.35rem; font-weight: 700; }
+html[dir="ltr"] .work-caption .wc-title { font-family: var(--font-en); }
+.work-caption .wc-meta { color: var(--ink-3); font-size: .9rem; margin-top: 4px; }
+.work-caption .wc-note { color: var(--ink-2); margin-top: 12px; white-space: pre-line; }
+
+.video-block { margin-top: clamp(24px, 4vw, 40px); }
+.video-card { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--night); aspect-ratio: 16 / 9; display: grid; place-items: center; }
+.video-card video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.video-card .vc-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.video-card .vc-play {
+  position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer;
+  background: linear-gradient(rgba(20,32,42,.15), rgba(20,32,42,.45)); border: 0; color: #fff;
+}
+.video-card .vc-play span {
+  display: inline-flex; align-items: center; gap: 9px; background: rgba(20,32,42,.72);
+  padding: 11px 20px; border-radius: 999px; font-size: .92rem; letter-spacing: .02em;
+}
+.video-card .vc-play:hover span { background: var(--accent); }
+.video-title { font-size: .86rem; color: var(--ink-3); margin-top: 8px; }
+
+/* portfolio-scale sheets for a room */
+.pack-plates { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.pack-plates .pp { display: flex; flex-direction: column; gap: 1.5mm; }
+.pack-plates .pp img { width: 100%; height: auto; background: #f2eee3; }
+.pack-plates .pp .pp-t { font-family: var(--font-ar); font-size: 9.5pt; font-weight: 600; }
+.pack-plates .pp .pp-m { font-size: 7.5pt; color: #6f6a5c; }
+.pack-list-works { columns: 2; column-gap: 8mm; font-size: 9pt; }
+.pack-list-works div { break-inside: avoid; margin-bottom: 2mm; }
+
+/* ordered painting picker inside a dialog */
+.ordered-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ordered-picker h4 { font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; font-family: var(--font-en); }
+.ordered-picker .picker { max-height: 220px; }
+.ordered-picker .op-chosen { list-style: none; margin: 0; padding: 6px; border: 1px solid var(--line-2); border-radius: 6px; background: #fff; max-height: 220px; overflow: auto; min-height: 44px; }
+.ordered-picker .op-chosen li { display: flex; align-items: center; gap: 6px; padding: 4px 4px; border-radius: 4px; font-size: .88rem; }
+.ordered-picker .op-chosen li + li { border-top: 1px solid var(--line); }
+.ordered-picker .op-chosen li .op-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ordered-picker .op-chosen .op-empty { color: var(--ink-3); font-size: .84rem; padding: 6px; }
+.op-btn { border: 1px solid var(--line-2); background: var(--paper-2); border-radius: 4px; cursor: pointer; font-size: .78rem; padding: 1px 6px; line-height: 1.5; }
+.op-btn:hover { border-color: var(--ink-3); }
+@media screen and (max-width: 620px) { .ordered-picker { grid-template-columns: 1fr; } }
+
+.site-foot .foot-contact { font-size: .88rem; color: var(--ink-2); margin-top: 6px; }
+.site-foot .foot-data { font-size: .8rem; margin-top: 10px; }
+.site-foot .foot-data a { color: var(--ink-3); text-decoration: none; border-bottom: 1px solid var(--line); }
+.site-foot .foot-data a:hover { color: var(--accent); border-bottom-color: var(--accent); }

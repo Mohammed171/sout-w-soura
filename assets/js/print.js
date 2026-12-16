@@ -168,3 +168,95 @@ export function renderPack(id, state, h) {
     ${photoSheetsHtml}
   </div>`;
 }
+
+/* A room as a printable document: cover, the paintings as plates, then the list. */
+
+export function renderRoomPack(id, state, h) {
+  const { t, isAr, num, esc, photoURL, workTitle, roomTitle, roomText, roomWorks } = h;
+  const r = state.rooms.find((x) => x.id === id);
+  if (!r) {
+    return `<div class="wrap"><div class="empty"><p class="empty-title">${isAr() ? 'القاعة غير موجودة' : 'Room not found'}</p>
+      <a class="btn" href="#/works">${t('worksTitle')}</a></div></div>`;
+  }
+  const works = roomWorks(r);
+  const videos = (r.videos || []).filter((v) => v && v.src);
+  const seriesAr = state.series.titleAr || 'صوت وصورة';
+  const seriesEn = state.series.titleEn || 'Sout w Soura';
+  const artist = isAr() ? (state.series.artistAr || state.series.artistEn) : (state.series.artistEn || state.series.artistAr);
+  const text = roomText(r);
+
+  const platesPerSheet = 4;
+  const chunks = [];
+  for (let i = 0; i < works.length; i += platesPerSheet) chunks.push(works.slice(i, i + platesPerSheet));
+  const totalSheets = 2 + chunks.length;
+
+  const head = (label, n) => `<div class="sheet-head"><span>${esc(seriesAr)} · ${esc(seriesEn)}</span><span>${esc(label)} · ${num(n)}</span></div>`;
+  const foot = (n) => `<div class="sheet-foot"><span>${esc(roomTitle(r))}</span><span>${t('packPage')} ${num(n)} / ${num(totalSheets)}</span></div>`;
+
+  const meta = (w) => [isAr() ? (w.mediumAr || w.mediumEn) : (w.mediumEn || w.mediumAr), w.dimensions, w.year ? String(w.year) : ''].filter(Boolean).join(' · ');
+
+  const cover = `<section class="sheet sheet-cover">
+    <div>
+      <p class="cover-latin">${esc(seriesEn)} · ${esc(state.series.latin || '')}</p>
+      <h1>${esc(roomTitle(r))}</h1>
+      <p class="cover-series">${esc(isAr() ? (r.titleEn || '') : (r.titleAr || ''))}<small>${esc(t('worksTitle'))} — ${num(works.length)} ${esc(t('paintingsCount'))}</small></p>
+    </div>
+    <div>
+      <div class="cover-rule"></div>
+      <dl class="cover-facts">
+        <div><dt>${isAr() ? 'العدد' : 'Paintings'}</dt><dd>${num(works.length)}</dd></div>
+        <div><dt>${isAr() ? 'فيديو' : 'Video'}</dt><dd>${videos.length ? num(videos.length) : (isAr() ? 'لا شيء' : 'none')}</dd></div>
+      </dl>
+    </div>
+    <div class="cover-foot"><span>${esc(artist || '')}</span><span>${t('packDocumented')}</span></div>
+  </section>`;
+
+  const intro = `<section class="sheet">
+    ${head(t('room'), 2)}
+    <h2 class="st">${esc(roomTitle(r))}</h2>
+    ${(isAr() ? r.titleEn : r.titleAr) ? `<p class="st-sub">${esc(isAr() ? (r.titleEn || '') : (r.titleAr || ''))}</p>` : ''}
+    ${text ? `<p class="lead" style="white-space:pre-line">${esc(text)}</p>` : ''}
+    <p class="sheet-note">${isAr()
+      ? 'الوثيقة تعرض ما هو مسجَّل في أرشيف صوت وصورة حتى تاريخ الطباعة.'
+      : 'This document shows what is recorded in the Sout w Soura archive as of the printing date.'}</p>
+    ${foot(2)}
+  </section>`;
+
+  const plateSheets = chunks.map((chunk, idx) => `<section class="sheet">
+    ${head(t('paintings'), 3 + idx)}
+    <h2 class="st">${esc(roomTitle(r))}</h2>
+    <p class="st-sub">${isAr() ? 'اللوحات' : 'Paintings'} ${num(idx * platesPerSheet + 1)}–${num(idx * platesPerSheet + chunk.length)}</p>
+    <div class="pack-plates">
+      ${chunk.map((w) => `<div class="pp">
+        ${w.photoId ? `<img src="${photoURL(w.photoId, true)}" alt="" />` : `<div style="aspect-ratio:4/3;background:#f2eee3;display:grid;place-items:center;font-size:8pt;color:#8a8271">${isAr() ? 'لا صورة' : 'no photograph'}</div>`}
+        <div class="pp-t">${esc(workTitle(w) || (isAr() ? 'بلا عنوان' : 'Untitled'))}</div>
+        ${meta(w) ? `<div class="pp-m">${esc(meta(w))}</div>` : ''}
+      </div>`).join('')}
+    </div>
+    ${foot(3 + idx)}
+  </section>`).join('');
+
+  const listSheet = `<section class="sheet">
+    ${head(t('packWorksList'), totalSheets)}
+    <h2 class="st">${t('packWorksList')}</h2>
+    <p class="st-sub">${esc(roomTitle(r))} · ${num(works.length)} ${esc(t('paintingsCount'))}</p>
+    <div class="pack-list-works">
+      ${works.map((w, i) => `<div>${num(i + 1)}. <b>${esc(workTitle(w) || (isAr() ? 'بلا عنوان' : 'Untitled'))}</b>${meta(w) ? ` — ${esc(meta(w))}` : ''}</div>`).join('')}
+    </div>
+    ${videos.length ? `<p class="sheet-note">${isAr() ? 'مع القاعة فيديو:' : 'The room has video:'} ${videos.map((v) => esc(isAr() ? (v.titleAr || v.titleEn || '') : (v.titleEn || v.titleAr || ''))).filter(Boolean).join(' · ') || num(videos.length)}</p>` : ''}
+    ${foot(totalSheets)}
+  </section>`;
+
+  return `<div class="pack-bar noprint">
+    <a class="btn" href="#/room/${r.id}">← ${esc(roomTitle(r))}</a>
+    <span class="grow"></span>
+    <span class="pb-note">${t('packHint')}</span>
+    <button class="btn btn-accent" data-act="print">${t('print')}</button>
+  </div>
+  <div class="pack">
+    ${cover}
+    ${intro}
+    ${plateSheets}
+    ${listSheet}
+  </div>`;
+}

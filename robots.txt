@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mohammed171.github.io/sout-w-soura/sitemap.xml

@@ -19,7 +19,8 @@ A bilingual archive for **Sout w Soura** («Visuals in Sounds»): concert evenin
 | **أسماء** | صاحب الليلة، الملحّنون، الشعراء، أعضاء الفرقة — كل اسم كيان له صفحة تجمع كل ما يتصل به. |
 | **بحث** | بحث عربي وإنجليزي يتجاهل الهمزات والتشكيل والتاء المربوطة: «ام كلثوم» تجد «أم كلثوم». |
 | **وثيقة الطباعة** | وثيقة A4 لكل أمسية: غلاف، برنامج، الأغاني، اللوحات، الصور — تُطبع أو تُحفظ PDF من نافذة الطباعة. |
-| **تحرير** | إضافة وتعديل الأمسيات والأغاني والأسماء واللوحات والصور من المتصفح، مع نسخ احتياطي JSON. |
+| **قاعات** | اللوحات مجموعة في قاعات: لكل قاعة عنوان ونص وترتيب للوحات وفيديو اختياري. واللوحة يمكن أن تقف وحدها أو تنتمي لقاعة أو لأمسية أو لهما معاً. |
+| **تحرير** | إضافة وتعديل الأمسيات والأغاني والأسماء واللوحات والقاعات والصور من المتصفح، مع نسخ احتياطي JSON. |
 
 Everything lives in the browser. There is no account, no server and no build step: open the page and work. Photographs are compressed on the device before they are stored.
 
@@ -61,11 +62,23 @@ If a fact is missing from a page, the page says so («لم يُسجَّل بعد
 5. **وثيقة الطباعة** — زر «وثيقة الطباعة» في صفحة الأمسية، ثم «طباعة» واختر «حفظ كـ PDF» أو الطابعة. المقاس A4.
 6. **نسخة احتياطية** — صفحة «النسخ والبيانات»: تنزيل ملف JSON يحمل كل شيء بما فيه الصور، واستعادته على جهاز آخر.
 
+### قاعات اللوحات · The rooms
+
+اللوحات صفحة مستقلة عن الأمسيات: قاعات يجمعها هو بنفسه، ولكل قاعة نص قصير ولوحات بترتيب معلوم، وفيديو اختياري يُشغَّل عند الضغط عليه فقط (لا يُحمَّل مع الصفحة). لكل لوحة صفحتها الخاصة، ويمكن طباعة كل قاعة كوثيقة A4.
+
+The paintings have their own side of the site: rooms as he groups them, each with a short text, its paintings in a known order, and an optional video that only loads when pressed. Every painting has its own page, and every room prints as its own A4 document.
+
 ![الوثيقة](screenshots/pack.png)
 
 ---
 
 ## التشغيل محلياً · Run it locally
+
+**العناوين · Addresses.** كل قاعة وكل لوحة وكل أمسية لها عنوان حقيقي (`/room/…`, `/work/…`, `/edition/…`) وليس `#`. على GitHub Pages يخدم `404.html` التطبيق لأي مسار، وهو نسخة من `index.html` مع `<base>`؛ بعد أي تعديل على `index.html` شغّل `./sync-404.sh` ليعاد توليده.
+
+**Addresses.** Every room, painting and evening has a real path (`/room/…`, `/work/…`, `/edition/…`), not a `#`. On GitHub Pages `404.html` serves the app for any path; it is a copy of `index.html` with a `<base>`, so run `./sync-404.sh` after editing `index.html`.
+
+**ملاحظات لا تُنشر · Never published.** حقل «ملاحظة داخلية» يُحفظ في بياناتك ولا يُعرض في أي صفحة. أما «سطر التواصل» فيظهر في التذييل وفي صفحة كل لوحة، ولا يظهر شيء إذا تُرك فارغاً.
 
 No build step, no dependencies. Any static file server works:
 
@@ -84,8 +97,10 @@ ES modules need `http://`, not `file://`.
 index.html              the shell: header, main, footer
 assets/app.css          the whole design, including the A4 print rules
 assets/icon.svg         the mark
-assets/js/app.js        router, views, forms, IndexedDB wiring
-assets/js/print.js      the documentation pack (cover, programme, songs, paintings, photographs)
+assets/js/app.js        router (real paths), views, forms, IndexedDB wiring
+assets/js/print.js      the evening pack and the room pack
+404.html                a copy of index.html with <base>, for real paths (./sync-404.sh)
+robots.txt, sitemap.xml
 assets/js/db.js         IndexedDB wrapper (meta, people, editions, songs, works, photos)
 assets/js/seed.js       the two evenings and the next one, as facts only
 assets/js/normalize.js  Arabic normalisation for search

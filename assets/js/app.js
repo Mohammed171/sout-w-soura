@@ -6,7 +6,7 @@ import { haystack, match } from './normalize.js';
 import { openDB, getAll, getOne, put, del, uid, clearStore } from './db.js';
 import { SEED, SEED_VERSION } from './seed.js';
 import { t, tx, setLang, getLang, MONTHS_AR, MONTHS_EN } from './i18n.js';
-import { renderPack } from './print.js';
+import { renderPack, renderRoomPack } from './print.js';
 
 /* --------------------------------------------------------------- state */
 
@@ -16,6 +16,7 @@ const state = {
   editions: [],
   songs: [],
   works: [],
+  rooms: [],
   photos: [],
   urls: new Map(),
   index: [],
@@ -59,6 +60,12 @@ function isoDate(d) {
 const personById = (id) => state.people.find((p) => p.id === id) || null;
 const editionById = (id) => state.editions.find((e) => e.id === id) || null;
 const photoById = (id) => state.photos.find((p) => p.id === id) || null;
+const workById = (id) => state.works.find((w) => w.id === id) || null;
+const roomById = (id) => state.rooms.find((r) => r.id === id) || null;
+function workTitle(w) { return w ? (isAr() ? (w.titleAr || w.titleEn) : (w.titleEn || w.titleAr)) : ''; }
+function roomTitle(r) { return r ? (isAr() ? (r.titleAr || r.titleEn) : (r.titleEn || r.titleAr)) : ''; }
+function roomText(r) { return r ? (isAr() ? (r.textAr || r.textEn) : (r.textEn || r.textAr)) : ''; }
+function roomWorks(r) { return (r && r.workIds ? r.workIds : []).map(workById).filter(Boolean); }
 
 function personName(p) {
   if (!p) return '';
@@ -135,9 +142,9 @@ async function seedIfNeeded() {
 }
 
 async function loadAll() {
-  const [series, people, editions, songs, works, photos] = await Promise.all([
+  const [series, people, editions, songs, works, rooms, photos] = await Promise.all([
     getOne('meta', 'series'), getAll('people'), getAll('editions'),
-    getAll('songs'), getAll('works'), getAll('photos'),
+    getAll('songs'), getAll('works'), getAll('rooms'), getAll('photos'),
   ]);
   state.series = series || SEED.series;
   state.people = people.sort((a, b) => (a.nameAr || a.nameEn).localeCompare(b.nameAr || b.nameEn, 'ar'));
@@ -152,7 +159,10 @@ async function loadAll() {
     return (a.order || 0) - (b.order || 0);
   });
   state.songs = songs;
-  state.works = works;
+  // a predictable order for the painting pickers and the loose list; inside a
+  // room the order is the one he set, and that lives in the room itself
+  state.works = works.sort((a, b) => String(a.titleAr || a.titleEn || '').localeCompare(String(b.titleAr || b.titleEn || ''), 'ar'));
+  state.rooms = rooms.sort((a, b) => (a.order || 0) - (b.order || 0));
   state.photos = photos;
   buildIndex();
 }
@@ -179,16 +189,25 @@ function buildIndex() {
     add({ type: 'song', id: s.id, route: `#/edition/${s.editionId}`, titleAr: s.titleAr, titleEn: s.titleEn, subAr: ed ? editionTitle(ed) : '', subEn: ed ? (ed.titleEn || '') : '' },
       [s.titleAr, s.titleEn, s.arrangementAr, s.arrangementEn, s.year, ...ppl, ed ? ed.titleAr : '', ed ? ed.titleEn : '']);
   }
+  for (const r of state.rooms) {
+    const works = roomWorks(r);
+    add({ type: 'room', id: r.id, route: `#/room/${r.id}`, titleAr: r.titleAr, titleEn: r.titleEn, subAr: `${works.length}`, subEn: `${works.length}` },
+      [r.titleAr, r.titleEn, r.textAr, r.textEn, ...works.flatMap((w) => [w.titleAr, w.titleEn, w.mediumAr])]);
+  }
   for (const w of state.works) {
-    const ed = editionById(w.editionId);
-    add({ type: 'work', id: w.id, route: `#/edition/${w.editionId}`, titleAr: w.titleAr, titleEn: w.titleEn, subAr: ed ? editionTitle(ed) : '', subEn: ed ? (ed.titleEn || '') : '' },
-      [w.titleAr, w.titleEn, w.mediumAr, w.mediumEn, w.noteAr, ed ? ed.titleAr : '', ed ? ed.titleEn : '']);
+    const ed = w.editionId ? editionById(w.editionId) : null;
+    const rooms = (w.roomIds || []).map(roomById).filter(Boolean);
+    const sub = ed ? editionTitle(ed) : (rooms.length ? roomTitle(rooms[0]) : '');
+    add({ type: 'work', id: w.id, route: `#/work/${w.id}`, titleAr: w.titleAr, titleEn: w.titleEn, subAr: sub, subEn: ed ? (ed.titleEn || '') : (rooms.length ? (rooms[0].titleEn || '') : '') },
+      [w.titleAr, w.titleEn, w.mediumAr, w.mediumEn, w.noteAr,
+        ed ? ed.titleAr : '', ed ? ed.titleEn : '',
+        ...rooms.flatMap((r) => [r.titleAr, r.titleEn])]);
   }
   state.index = items;
 }
 
 function searchIndex(q) {
-  const out = { edition: [], person: [], song: [], work: [] };
+  const out = { edition: [], room: [], person: [], song: [], work: [] };
   if (!q.trim()) return out;
   for (const item of state.index) {
     if (match(item.hay, q)) out[item.type].push(item);
@@ -198,6 +217,14 @@ function searchIndex(q) {
 
 /* --------------------------------------------------------------- shell */
 
+function renderContact() {
+  const foot = $('#footContact');
+  if (!foot) return;
+  const c = state.series && state.series.contact;
+  foot.textContent = c ? `${t('contactLine')}: ${c}` : '';
+  foot.hidden = !c;
+}
+
 function applyLang() {
   const ar = isAr();
   document.documentElement.lang = ar ? 'ar' : 'en';
@@ -206,24 +233,55 @@ function applyLang() {
   $('#langBtn').setAttribute('aria-label', ar ? 'Switch to English' : 'التبديل إلى العربية');
   $('#addEditionBtn').textContent = t('addEdition');
   $('#menuBtn').setAttribute('aria-label', t('menu'));
-  const navLabels = { home: t('navEditions'), people: t('navPeople'), search: t('navSearch'), data: t('navData') };
+  const navLabels = { home: t('navEditions'), works: t('navWorks'), people: t('navPeople'), search: t('navSearch'), data: t('navData') };
   $$('#nav a').forEach((a) => { a.textContent = navLabels[a.dataset.nav]; });
   $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  renderContact();
   document.title = ar ? 'أرشيف صوت وصورة · Sout w Soura Archive' : 'Sout w Soura Archive · أرشيف صوت وصورة';
 }
 
 /* --------------------------------------------------------------- router */
 
+/* Real paths, not hashes: /room/<id> is a page a gallery can be sent, and the
+   app is served for any path by 404.html on GitHub Pages. The hash form is
+   still understood, so an old link keeps working. */
+
+const BASE = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+const U = (path) => BASE + (path.startsWith('/') ? path : '/' + path);
+
+function currentPath() {
+  let p = location.pathname || '/';
+  if (BASE && p.startsWith(BASE)) p = p.slice(BASE.length) || '/';
+  if (p === '/index.html' || p === '/404.html') p = '/';
+  if (location.hash.startsWith('#/')) p = location.hash.slice(1);
+  return p;
+}
+
 function currentRoute() {
-  const raw = location.hash.replace(/^#/, '');
-  const path = raw.split('?')[0];
-  return path.split('/').filter(Boolean);
+  return currentPath().split('?')[0].split('/').filter(Boolean);
 }
 
 function routeQuery() {
-  const raw = location.hash.replace(/^#/, '');
-  const qs = raw.split('?')[1] || '';
-  return new URLSearchParams(qs);
+  const fromPath = currentPath().split('?')[1] || '';
+  const fromHash = location.hash.startsWith('#/') ? (location.hash.split('?')[1] || '') : '';
+  return new URLSearchParams(fromPath || fromHash || location.search.replace(/^\?/, ''));
+}
+
+function go(path, { replace = false } = {}) {
+  const url = U(path);
+  try {
+    if (replace) history.replaceState({}, '', url);
+    else history.pushState({}, '', url);
+  } catch (e) { location.assign(url); return; }
+  render();
+}
+
+/* Every anchor the app renders carries a hash while it is being built, so the
+   templates stay readable; this turns them into the real address once. */
+function localizeLinks(root = document) {
+  root.querySelectorAll('a[href^="#/"]').forEach((a) => {
+    a.setAttribute('href', U(a.getAttribute('href').slice(1)));
+  });
 }
 
 function setActiveNav(name) {
@@ -242,13 +300,69 @@ function render() {
 
   if (!seg.length) { setActiveNav('home'); view.innerHTML = viewHome(); }
   else if (seg[0] === 'edition' && seg[1]) { setActiveNav('home'); view.innerHTML = viewEdition(seg[1]); }
+  else if (seg[0] === 'works') { setActiveNav('works'); view.innerHTML = viewRooms(); }
+  else if (seg[0] === 'room' && seg[1]) { setActiveNav('works'); view.innerHTML = viewRoom(seg[1]); }
+  else if (seg[0] === 'work' && seg[1]) { setActiveNav('works'); view.innerHTML = viewWork(seg[1]); }
   else if (seg[0] === 'people') { setActiveNav('people'); view.innerHTML = viewPeople(); }
   else if (seg[0] === 'person' && seg[1]) { setActiveNav('people'); view.innerHTML = viewPerson(seg[1]); }
   else if (seg[0] === 'search') { setActiveNav('search'); view.innerHTML = viewSearch(); wireSearch(); }
   else if (seg[0] === 'data') { setActiveNav('data'); view.innerHTML = viewData(); }
+  else if (seg[0] === 'print' && seg[1] === 'room' && seg[2]) { setActiveNav('works'); view.innerHTML = renderRoomPack(seg[2], state, { t, tx, isAr, num, esc, fmtDate, personName, personNameOther, photoURL, workTitle, roomTitle, roomText, roomWorks }); }
   else if (seg[0] === 'print' && seg[1]) { setActiveNav(''); view.innerHTML = renderPack(seg[1], state, { t, tx, isAr, num, esc, fmtDate, editionTitle, editionSub, personName, personNameOther, photoURL }); }
   else { view.innerHTML = notFound(); }
+  localizeLinks(document);
+  updateMeta();
+  renderContact();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+/* Title and share description per page. Crawlers that run JavaScript (Google)
+   see these; chat apps that do not will still show the site-wide card. */
+function updateMeta() {
+  const seg = currentRoute();
+  const base = isAr() ? 'أرشيف صوت وصورة' : 'Sout w Soura archive';
+  let title = base;
+  let desc = isAr()
+    ? 'أمسيات غنائية ولوحات: لكل أمسية صانع أغنية مصري، وعائلته، وفرقة، ولوحات محمد عبداللا.'
+    : 'Concert evenings and paintings, one Egyptian songwriter at a time.';
+  let img = '';
+  if (seg[0] === 'room' && seg[1]) {
+    const r = roomById(seg[1]);
+    if (r) {
+      title = `${roomTitle(r)} · ${base}`;
+      const t = roomText(r);
+      if (t) desc = t.slice(0, 200);
+      const works = roomWorks(r);
+      const cover = works.find((w) => w.photoId);
+      if (cover) img = photoURL(cover.photoId, true);
+    }
+  } else if (seg[0] === 'work' && seg[1]) {
+    const w = workById(seg[1]);
+    if (w) {
+      title = `${workTitle(w) || (isAr() ? 'بلا عنوان' : 'Untitled')} · ${base}`;
+      if (w.photoId) img = photoURL(w.photoId, true);
+    }
+  } else if (seg[0] === 'edition' && seg[1]) {
+    const e = editionById(seg[1]);
+    if (e) title = `${editionTitle(e)} · ${base}`;
+  } else if (seg[0] === 'person' && seg[1]) {
+    const p = personById(seg[1]);
+    if (p) title = `${personName(p)} · ${base}`;
+  } else if (seg[0] === 'works') {
+    title = `${t('worksTitle')} · ${base}`;
+  }
+  document.title = title;
+  const set = (sel, attr, value) => { const el = document.head.querySelector(sel); if (el) el.setAttribute(attr, value); };
+  set('meta[property="og:title"]', 'content', title);
+  set('meta[property="og:description"]', 'content', desc);
+  set('meta[name="description"]', 'content', desc);
+  if (img) {
+    let og = document.head.querySelector('meta[property="og:image"]');
+    if (!og) { og = document.createElement('meta'); og.setAttribute('property', 'og:image'); document.head.appendChild(og); }
+    og.setAttribute('content', img);
+  }
+  const canon = document.head.querySelector('link[rel="canonical"]');
+  if (canon) canon.setAttribute('href', location.origin + location.pathname);
 }
 
 function notFound() {
@@ -323,7 +437,34 @@ function viewHome() {
       ? `<ul class="timeline">${rows}</ul>`
       : `<div class="empty"><p class="empty-title">${t('noEditions')}</p><p>${t('noEditionsBody')}</p>
          <button class="btn btn-accent" data-act="add-edition">${t('addEdition')}</button></div>`}
+
+    <div class="section-head">
+      <h2>${t('worksTitle')}</h2>
+      <span class="count">${num(state.rooms.length)} ${t('rooms')}</span>
+      <span class="grow"></span>
+      <a class="btn btn-sm" href="#/works">${t('worksTitle')} ←</a>
+    </div>
+    ${state.rooms.length ? `<div class="rooms-grid">${homeRoomCards()}</div>`
+      : `<div class="empty"><p class="empty-title">${t('noRooms')}</p><p>${t('noRoomsBody')}</p>
+         <button class="btn btn-accent" data-act="add-room">${t('addRoom')}</button></div>`}
   </div>`;
+}
+
+function homeRoomCards(limit = 3) {
+  return state.rooms.slice(0, limit).map((r) => {
+    const works = roomWorks(r);
+    const cover = works.find((w) => w.photoId) || works[0];
+    const coverImg = cover && cover.photoId
+      ? `<img src="${photoURL(cover.photoId, true)}" alt="" loading="lazy" />`
+      : `<span class="rc-empty">${esc(t('noWorksInRoom'))}</span>`;
+    return `<a class="room-card" href="#/room/${r.id}">
+      <div class="rc-cover">${coverImg}</div>
+      <div class="rc-body">
+        <span class="rc-title">${esc(roomTitle(r))}</span>
+        <span class="rc-meta">${num(works.length)} ${t('paintingsCount')}</span>
+      </div>
+    </a>`;
+  }).join('');
 }
 
 /* -------------------------------------------------------------- edition */
@@ -437,7 +578,6 @@ function viewEdition(id) {
       </dl></aside>
     </div>
 
-    ${note ? `<p class="block-note" style="margin-top:22px">${esc(note)}</p>` : ''}
 
     ${links.length ? `<section class="block" id="press">
       <div class="block-head"><h2>${t('press')}</h2><span class="count">${num(links.length)}</span></div>
@@ -613,7 +753,7 @@ function renderSearchResults(q) {
   const host = $('#searchResults');
   if (!host) return;
   const res = searchIndex(q);
-  const total = res.edition.length + res.person.length + res.song.length + res.work.length;
+  const total = res.edition.length + res.room.length + res.person.length + res.song.length + res.work.length;
   if (!q.trim()) { host.innerHTML = ''; return; }
   if (!total) {
     host.innerHTML = `<div class="empty"><p class="empty-title">${t('noResults')}</p><p>${t('noResultsBody')}</p></div>`;
@@ -627,8 +767,8 @@ function renderSearchResults(q) {
       return `<a class="result" href="${it.route}"><span class="rt">${esc(title)}</span>${sub ? `<span class="rs">${esc(sub)}</span>` : ''}</a>`;
     }).join('')}
   </section>` : '';
-  host.innerHTML = group(t('groupEditions'), res.edition) + group(t('groupPeople'), res.person)
-    + group(t('groupSongs'), res.song) + group(t('groupWorks'), res.work);
+  host.innerHTML = group(t('groupEditions'), res.edition) + group(t('groupRooms'), res.room)
+    + group(t('groupPeople'), res.person) + group(t('groupSongs'), res.song) + group(t('groupWorks'), res.work);
 }
 
 function wireSearch() {
@@ -638,7 +778,7 @@ function wireSearch() {
   let timer = null;
   input.addEventListener('input', () => {
     state.query = input.value;
-    history.replaceState(null, '', `#/search${input.value ? '?q=' + encodeURIComponent(input.value) : ''}`);
+    try { history.replaceState(null, '', U(`/search${input.value ? '?q=' + encodeURIComponent(input.value) : ''}`)); } catch (e) {}
     clearTimeout(timer);
     timer = setTimeout(() => renderSearchResults(input.value), 90);
   });
@@ -660,6 +800,7 @@ function viewData() {
         ${stat(t('peopleTitle'), state.people.length)}
         ${stat(t('songs'), state.songs.length)}
         ${stat(t('paintings'), state.works.length)}
+        ${stat(t('rooms'), state.rooms.length)}
         ${stat(t('photos'), state.photos.length)}
       </div>
     </div>
@@ -913,7 +1054,7 @@ async function openEditionForm(id) {
       await put('editions', rec);
       await loadAll();
       toast(t('saved'));
-      location.hash = `#/edition/${rec.id}`;
+      go(`/edition/${rec.id}`);
       render();
       return true;
     },
@@ -1041,10 +1182,19 @@ async function openPersonForm(personId, onSaved) {
 
 /* ------------------------------------------------------------ forms: work */
 
-async function openWorkForm(editionId, workId) {
+function roomPicker(selectedIds = []) {
+  if (!state.rooms.length) return `<p class="block-note">${t('noRooms')}</p>`;
+  return `<div class="picker" data-picker="roomIds"><ul>
+    ${state.rooms.map((r) => `<li><label><input type="checkbox" value="${r.id}" ${selectedIds.includes(r.id) ? 'checked' : ''} /> <span>${esc(roomTitle(r))}</span></label></li>`).join('')}
+  </ul></div>`;
+}
+
+async function openWorkForm(opts = {}) {
+  const workId = opts.workId || null;
   const existing = workId ? state.works.find((w) => w.id === workId) : null;
   const w = existing || {
-    editionId, titleAr: '', titleEn: '', mediumAr: '', mediumEn: '', dimensions: '', year: '',
+    editionId: opts.editionId || '', roomIds: opts.roomId ? [opts.roomId] : [],
+    titleAr: '', titleEn: '', mediumAr: '', mediumEn: '', dimensions: '', year: '',
     status: 'exhibited', personIds: [], noteAr: '', photoId: '',
   };
   const body = `
@@ -1068,6 +1218,12 @@ async function openWorkForm(editionId, workId) {
           <option value="sold" ${w.status === 'sold' ? 'selected' : ''}>${t('sold')}</option>
         </select></div>
     </div>
+    <div class="field"><label for="f-wedition">${t('fieldWorkEdition')}</label>
+      <select id="f-wedition" name="editionId">
+        <option value="">${t('pickNone')}</option>
+        ${state.editions.map((e) => `<option value="${e.id}" ${w.editionId === e.id ? 'selected' : ''}>${esc(editionTitle(e))}</option>`).join('')}
+      </select></div>
+    <fieldset><legend>${t('fieldWorkRooms')}</legend>${roomPicker(w.roomIds || [])}</fieldset>
     <fieldset><legend>${t('fieldWorkPeople')}</legend>${checkPicker('workPeople', w.personIds || [])}</fieldset>
     ${area('noteAr', t('fieldWorkNote'), w.noteAr, 2)}
     <div class="field"><label for="f-wphoto">${t('fieldPhoto')}</label>
@@ -1082,7 +1238,8 @@ async function openWorkForm(editionId, workId) {
       const v = (n) => (form.querySelector(`[name="${n}"]`) || {}).value || '';
       const rec = {
         ...w,
-        editionId,
+        editionId: v('editionId') || '',
+        roomIds: picked(form, 'roomIds'),
         titleAr: v('titleAr').trim(), titleEn: v('titleEn').trim(),
         mediumAr: v('mediumAr').trim(), mediumEn: v('mediumEn').trim(),
         dimensions: v('dimensions').trim(), year: v('year').trim(),
@@ -1093,7 +1250,7 @@ async function openWorkForm(editionId, workId) {
       if (!rec.id) rec.id = uid('w');
       const file = (form.querySelector('[name="photo"]') || {}).files;
       if (file && file[0]) {
-        const ph = await savePhotoFile(file[0], editionId, '', '');
+        const ph = await savePhotoFile(file[0], rec.editionId || '', '', '');
         rec.photoId = ph.id;
       }
       await put('works', rec);
@@ -1103,6 +1260,141 @@ async function openWorkForm(editionId, workId) {
       return true;
     },
   });
+}
+
+/* ------------------------------------------------------------ forms: room */
+
+function opRow(id) {
+  const w = workById(id);
+  return `<li data-id="${id}"><span class="op-t">${esc(workTitle(w) || t('untitled'))}</span>
+    <button type="button" class="op-btn" data-op-up aria-label="${t('moveUp')}">▲</button>
+    <button type="button" class="op-btn" data-op-down aria-label="${t('moveDown')}">▼</button>
+    <button type="button" class="op-btn" data-op-del aria-label="${t('del')}">✕</button></li>`;
+}
+
+function orderedWorkPicker(selectedIds) {
+  const all = state.works;
+  const chosen = (selectedIds || []).filter((id) => all.some((w) => w.id === id));
+  return `<div class="ordered-picker">
+    <div>
+      <h4>${t('pickWorks')}</h4>
+      <div class="picker" data-op-pick><ul>
+        ${all.length ? all.map((w) => `<li><label><input type="checkbox" value="${w.id}" ${chosen.includes(w.id) ? 'checked' : ''} /> <span>${esc(workTitle(w) || t('untitled'))}</span></label></li>`).join('')
+          : `<li class="empty-mini">${t('noWorksYet')}</li>`}
+      </ul></div>
+    </div>
+    <div>
+      <h4>${t('fieldRoomWorks')}</h4>
+      <ol class="op-chosen" data-chosen>
+        ${chosen.length ? chosen.map(opRow).join('') : `<li class="op-empty">${t('orderHint')}</li>`}
+      </ol>
+    </div>
+  </div>`;
+}
+
+function wireOrderedPicker(dlg) {
+  const chosen = dlg.querySelector('[data-chosen]');
+  const picks = dlg.querySelector('[data-op-pick]');
+  if (!chosen || !picks) return;
+  const clean = () => {
+    const empty = chosen.querySelector('.op-empty');
+    if (empty && chosen.querySelector('li[data-id]')) empty.remove();
+    if (!chosen.querySelector('li[data-id]') && !chosen.querySelector('.op-empty')) {
+      chosen.insertAdjacentHTML('beforeend', `<li class="op-empty">${t('orderHint')}</li>`);
+    }
+  };
+  const sync = () => {
+    const checked = Array.from(picks.querySelectorAll('input:checked')).map((i) => i.value);
+    Array.from(chosen.querySelectorAll('li[data-id]')).forEach((li) => {
+      if (!checked.includes(li.dataset.id)) li.remove();
+    });
+    checked.forEach((id) => {
+      if (!chosen.querySelector(`li[data-id="${id}"]`)) chosen.insertAdjacentHTML('beforeend', opRow(id));
+    });
+    clean();
+  };
+  picks.addEventListener('change', sync);
+  chosen.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-op-up],[data-op-down],[data-op-del]');
+    if (!btn) return;
+    const li = btn.closest('li[data-id]');
+    if (!li) return;
+    if (btn.hasAttribute('data-op-del')) {
+      const box = picks.querySelector(`input[value="${li.dataset.id}"]`);
+      if (box) box.checked = false;
+      li.remove();
+    } else if (btn.hasAttribute('data-op-up') && li.previousElementSibling && li.previousElementSibling.dataset.id) {
+      chosen.insertBefore(li, li.previousElementSibling);
+    } else if (btn.hasAttribute('data-op-down') && li.nextElementSibling) {
+      chosen.insertBefore(li.nextElementSibling, li);
+    }
+    clean();
+  });
+}
+
+function parseVideos(text) {
+  return String(text || '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const parts = line.split('|').map((x) => x.trim());
+    const src = parts.find((x) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(x) || /^https?:\/\//i.test(x)) || '';
+    const poster = parts.find((x) => /\.(jpe?g|png|webp)(\?|$)/i.test(x)) || '';
+    const labels = parts.filter((x) => x !== src && x !== poster);
+    return { id: uid('vd'), titleAr: labels[0] || '', titleEn: labels[1] || labels[0] || '', src, poster };
+  }).filter((v) => v.src);
+}
+
+function openRoomForm(roomId) {
+  const existing = roomId ? roomById(roomId) : null;
+  const r = existing || { titleAr: '', titleEn: '', textAr: '', textEn: '', workIds: [], videos: [], order: state.rooms.length + 1 };
+  const videoText = (r.videos || []).map((v) => [v.titleAr || '', v.titleEn || '', v.src || '', v.poster || ''].join(' | ')).join('\n');
+  const body = `
+    <div class="two-col">
+      ${input('titleAr', t('fieldRoomTitleAr'), r.titleAr, { required: true })}
+      ${input('titleEn', t('fieldRoomTitleEn'), r.titleEn)}
+    </div>
+    <div class="two-col">
+      ${area('textAr', t('fieldRoomTextAr'), r.textAr, 3)}
+      ${area('textEn', t('fieldRoomTextEn'), r.textEn, 3)}
+    </div>
+    ${orderedWorkPicker(r.workIds || [])}
+    ${area('videos', t('fieldRoomVideos'), videoText, 2)}
+    <p class="block-note">${isAr() ? 'سطر لكل فيديو: العنوان | Title | media/…/file.mp4 | media/…/poster.jpg' : 'One line per video: label | Title | media/…/file.mp4 | media/…/poster.jpg'}</p>
+  `;
+  const dlg = openDialog({
+    title: existing ? t('editRoom') : t('addRoom').replace('+ ', ''),
+    body,
+    onSubmit: async (form) => {
+      const v = (n) => (form.querySelector(`[name="${n}"]`) || {}).value || '';
+      const titleAr = v('titleAr').trim();
+      const titleEn = v('titleEn').trim();
+      if (!titleAr && !titleEn) { toast(t('required')); return false; }
+      const chosen = Array.from(form.querySelectorAll('[data-chosen] li[data-id]')).map((li) => li.dataset.id);
+      const rec = {
+        ...r,
+        titleAr, titleEn,
+        textAr: v('textAr').trim(), textEn: v('textEn').trim(),
+        workIds: chosen,
+        videos: parseVideos(v('videos')),
+        order: r.order || state.rooms.length + 1,
+      };
+      if (!rec.id) rec.id = uid('rm');
+      await put('rooms', rec);
+      for (const w of state.works) {
+        const inRoom = chosen.includes(w.id);
+        const had = (w.roomIds || []).includes(rec.id);
+        if (inRoom !== had) {
+          const ids = (w.roomIds || []).filter((x) => x !== rec.id);
+          if (inRoom) ids.push(rec.id);
+          await put('works', { ...w, roomIds: ids });
+        }
+      }
+      await loadAll();
+      toast(t('saved'));
+      go(`/room/${rec.id}`);
+      render();
+      return true;
+    },
+  });
+  wireOrderedPicker(dlg);
 }
 
 /* ----------------------------------------------------------- photos: add */
@@ -1156,6 +1448,7 @@ function openSeriesForm() {
       ${input('titleEn', t('fieldTitleEn'), s.titleEn)}
     </div>
     ${input('latin', isAr() ? 'الاسم اللاتيني' : 'Latin name', s.latin || '')}
+    ${input('contact', t('fieldContact'), s.contact || '')}
     <div class="two-col">
       ${input('artistAr', t('fieldArtistAr'), s.artistAr || '')}
       ${input('artistEn', t('fieldArtistEn'), s.artistEn || '')}
@@ -1174,6 +1467,7 @@ function openSeriesForm() {
         k: 'series',
         titleAr: v('titleAr').trim(), titleEn: v('titleEn').trim(),
         latin: v('latin').trim(),
+        contact: v('contact').trim(),
         artistAr: v('artistAr').trim(), artistEn: v('artistEn').trim(),
         blurbAr: v('blurbAr').trim(), blurbEn: v('blurbEn').trim(),
       };
@@ -1202,7 +1496,7 @@ async function deleteEdition(id) {
   await del('editions', id);
   await loadAll();
   toast(t('deleted'));
-  location.hash = '#/';
+  go('/');
   render();
 }
 
@@ -1222,6 +1516,19 @@ async function deleteWork(id) {
   await del('works', id);
   await loadAll();
   toast(t('deleted'));
+  render();
+}
+
+async function deleteRoom(id) {
+  for (const w of state.works) {
+    if ((w.roomIds || []).includes(id)) {
+      await put('works', { ...w, roomIds: w.roomIds.filter((x) => x !== id) });
+    }
+  }
+  await del('rooms', id);
+  await loadAll();
+  toast(t('deleted'));
+  go('/works');
   render();
 }
 
@@ -1264,7 +1571,7 @@ async function deletePerson(id) {
   await del('people', id);
   await loadAll();
   toast(t('deleted'));
-  location.hash = '#/people';
+  go('/people');
   render();
 }
 
@@ -1307,7 +1614,7 @@ async function exportArchive() {
   const payload = {
     app: 'sout-w-soura-archive', version: 1, exportedAt: new Date().toISOString(),
     series: state.series, people: state.people, editions: state.editions,
-    songs: state.songs, works: state.works, photos,
+    songs: state.songs, works: state.works, rooms: state.rooms, photos,
   };
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   download(blob, `sout-w-soura-${new Date().toISOString().slice(0, 10)}.json`);
@@ -1321,12 +1628,13 @@ async function importArchive(file) {
   } catch (e) { toast(t('failed')); return; }
   if (!data || data.app !== 'sout-w-soura-archive') { toast(t('failed')); return; }
   confirmDialog(t('importWarning'), async () => {
-    for (const store of ['people', 'editions', 'songs', 'works', 'photos']) await clearStore(store);
+    for (const store of ['people', 'editions', 'songs', 'works', 'rooms', 'photos']) await clearStore(store);
     await put('meta', data.series || SEED.series);
     for (const p of data.people || []) await put('people', p);
     for (const e of data.editions || []) await put('editions', e);
     for (const s of data.songs || []) await put('songs', s);
     for (const w of data.works || []) await put('works', w);
+    for (const r of data.rooms || []) await put('rooms', r);
     for (const ph of data.photos || []) {
       const rec = { ...ph };
       delete rec.dataUrl; delete rec.thumbUrl;
@@ -1340,6 +1648,14 @@ async function importArchive(file) {
     toast(t('imported'));
     render();
   });
+}
+
+function playVideo(btn) {
+  const card = btn.closest('.video-card');
+  if (!card) return;
+  const src = card.dataset.src;
+  const poster = card.dataset.poster || '';
+  card.innerHTML = `<video controls autoplay playsinline preload="metadata"${poster ? ` poster="${esc(poster)}"` : ''}><source src="${esc(src)}" type="video/mp4" />${esc(t('videoNoSupport'))}</video>`;
 }
 
 /* --------------------------------------------------------------- actions */
@@ -1379,11 +1695,15 @@ function wireShell() {
       const s = state.songs.find((x) => x.id === id);
       confirmDialog(isAr() ? `حذف الأغنية «${s ? (s.titleAr || s.titleEn) : ''}»؟` : `Delete the song "${s ? (s.titleEn || s.titleAr) : ''}"?`, () => deleteSong(id));
     }
-    else if (act === 'add-work') { openWorkForm(id); }
-    else if (act === 'edit-work') {
-      const w = state.works.find((x) => x.id === id);
-      if (w) openWorkForm(w.editionId, id);
+    else if (act === 'add-work') { openWorkForm({ editionId: id || '', roomId: el.dataset.room || '' }); }
+    else if (act === 'edit-work') { openWorkForm({ workId: id }); }
+    else if (act === 'add-room') { openRoomForm(null); }
+    else if (act === 'edit-room') { openRoomForm(id); }
+    else if (act === 'del-room') {
+      const r = roomById(id);
+      confirmDialog(isAr() ? `حذف قاعة «${roomTitle(r)}»؟ اللوحات تبقى في الأرشيف.` : `Delete the room "${roomTitle(r)}"? The paintings stay in the archive.`, () => deleteRoom(id));
     }
+    else if (act === 'play-video') { playVideo(el); }
     else if (act === 'del-work') { confirmDialog(t('del') + '?', () => deleteWork(id)); }
     else if (act === 'add-photos') { openPhotoDialog(id); }
     else if (act === 'del-photo') { confirmDialog(t('del') + '?', () => deletePhoto(id)); }
@@ -1412,7 +1732,23 @@ function wireShell() {
     }
   });
 
-  window.addEventListener('hashchange', render);
+  window.addEventListener('popstate', render);
+
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a[href]');
+    if (!a) return;
+    if (a.target && a.target !== '_self') return;
+    if (a.hasAttribute('download')) return;
+    const href = a.getAttribute('href') || '';
+    if (href.startsWith('#/')) {
+      ev.preventDefault();
+      go(href.slice(1));
+      return;
+    }
+    if (!href.startsWith(BASE + '/')) return;
+    ev.preventDefault();
+    go(href.slice(BASE.length));
+  });
 }
 
 /* ------------------------------------------------------------------ init */
@@ -1425,6 +1761,9 @@ async function init() {
   await seedIfNeeded();
   await loadAll();
   wireShell();
+  if (location.hash.startsWith('#/')) {
+    try { history.replaceState({}, '', U(location.hash.slice(1))); } catch (e) {}
+  }
   render();
 }
 
@@ -1433,3 +1772,148 @@ init().catch((err) => {
   const view = $('#view');
   if (view) view.innerHTML = `<div class="wrap"><div class="empty"><p class="empty-title">${t('failed')}</p><p>${esc(String(err && err.message || err))}</p></div></div>`;
 });
+
+/* ---------------------------------------------------------------- rooms */
+
+function plate(w, link = true) {
+  const img = w.photoId
+    ? `<img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" loading="lazy" />`
+    : `<span class="pl-none">${isAr() ? 'لا صورة' : 'no photograph'}</span>`;
+  const meta = [isAr() ? w.mediumAr : w.mediumEn, w.dimensions, w.year ? num(w.year) : ''].filter(Boolean).join(' · ');
+  const inner = `<div class="pl-img">${img}</div>
+    <div class="pl-cap">
+      <span class="pl-title">${esc(workTitle(w) || t('untitled'))}</span>
+      ${meta ? `<span class="pl-meta">${esc(meta)}</span>` : ''}
+    </div>`;
+  return link ? `<a class="plate" href="#/work/${w.id}">${inner}</a>` : `<div class="plate">${inner}</div>`;
+}
+
+function viewRooms() {
+  const rooms = state.rooms.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  const cards = rooms.map((r) => {
+    const works = roomWorks(r);
+    const cover = works.find((w) => w.photoId) || works[0];
+    const coverImg = cover && cover.photoId
+      ? `<img src="${photoURL(cover.photoId, true)}" alt="" loading="lazy" />`
+      : `<span class="rc-empty">${esc(t('noWorksInRoom'))}</span>`;
+    const videos = (r.videos || []).filter((v) => v && v.src).length;
+    return `<a class="room-card" href="#/room/${r.id}">
+      <div class="rc-cover">${coverImg}</div>
+      <div class="rc-body">
+        <span class="rc-title">${esc(roomTitle(r))}</span>
+        <span class="rc-meta">${num(works.length)} ${t('paintingsCount')}${videos ? ` · ${num(videos)} ${t('videos')}` : ''}</span>
+        ${roomText(r) ? `<span class="rc-text">${esc(roomText(r))}</span>` : ''}
+      </div>
+    </a>`;
+  }).join('');
+
+  const loose = state.works.filter((w) => !(w.roomIds || []).length);
+  const looseHtml = loose.length ? `<section class="block">
+    <div class="block-head"><h2>${t('standaloneWorks')}</h2><span class="count">${num(loose.length)}</span></div>
+    <div class="gallery">${loose.map((w) => plate(w)).join('')}</div>
+  </section>` : '';
+
+  return `<div class="wrap">
+    <div class="page-head">
+      <div class="grow">
+        <p class="eyebrow">${t('series')}</p>
+        <h1>${t('worksTitle')}</h1>
+        <p class="hero-blurb" style="margin-top:10px">${t('worksBlurb')}</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-accent" data-act="add-room">${t('addRoom')}</button>
+        <button class="btn" data-act="add-work">${t('addWork')}</button>
+      </div>
+    </div>
+    ${rooms.length ? `<div class="rooms-grid">${cards}</div>`
+      : `<div class="empty"><p class="empty-title">${t('noRooms')}</p><p>${t('noRoomsBody')}</p>
+         <button class="btn btn-accent" data-act="add-room">${t('addRoom')}</button></div>`}
+    ${looseHtml}
+  </div>`;
+}
+
+function videoBlock(videos) {
+  const list = (videos || []).filter((v) => v && v.src);
+  if (!list.length) return '';
+  return `<section class="video-block">
+    <div class="block-head"><h2>${t('videos')}</h2><span class="count">${num(list.length)}</span></div>
+    ${list.map((v) => {
+      const title = isAr() ? (v.titleAr || v.titleEn) : (v.titleEn || v.titleAr);
+      return `<div class="video-card" data-src="${esc(v.src)}" data-poster="${esc(v.poster || '')}">
+        ${v.poster ? `<img class="vc-poster" src="${esc(v.poster)}" alt="" loading="lazy" />` : ''}
+        <button type="button" class="vc-play" data-act="play-video"><span>▶ ${t('playVideo')}</span></button>
+      </div>
+      ${title ? `<p class="video-title">${esc(title)}</p>` : ''}`;
+    }).join('')}
+    <p class="block-note">${t('videoLazy')}</p>
+  </section>`;
+}
+
+function viewRoom(id) {
+  const r = roomById(id);
+  if (!r) return notFound();
+  const works = roomWorks(r);
+  return `<div class="wrap">
+    <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(roomTitle(r))}</span></div>
+    <div class="room-hero">
+      <h1>${esc(roomTitle(r))}</h1>
+      ${(isAr() ? r.titleEn : r.titleAr) ? `<p class="ed-latin">${esc(isAr() ? (r.titleEn || '') : (r.titleAr || ''))}</p>` : ''}
+      ${roomText(r) ? `<p class="room-text">${esc(roomText(r))}</p>` : ''}
+      <div class="head-actions" style="margin-top:18px">
+        <a class="btn" href="#/print/room/${r.id}">${t('printRoomPack')}</a>
+        <button class="btn" data-act="edit-room" data-id="${r.id}">${t('editRoom')}</button>
+        <button class="btn btn-danger" data-act="del-room" data-id="${r.id}">${t('deleteRoom')}</button>
+      </div>
+    </div>
+
+    <section class="block">
+      <div class="block-head">
+        <h2>${t('paintings')}</h2>
+        ${works.length ? `<span class="count">${num(works.length)}</span>` : ''}
+        <span class="grow"></span>
+        <button class="btn btn-sm" data-act="add-work" data-room="${r.id}">${t('addWork')}</button>
+      </div>
+      ${works.length ? `<div class="gallery">${works.map((w) => plate(w)).join('')}</div>`
+        : `<div class="empty"><p class="empty-title">${t('noWorksInRoom')}</p><p>${t('noWorksBody')}</p>
+           <button class="btn btn-accent" data-act="add-work" data-room="${r.id}">${t('addWork')}</button></div>`}
+    </section>
+
+    ${videoBlock(r.videos)}
+  </div>`;
+}
+
+function viewWork(id) {
+  const w = workById(id);
+  if (!w) return notFound();
+  const rooms = (w.roomIds || []).map(roomById).filter(Boolean);
+  const ed = w.editionId ? editionById(w.editionId) : null;
+  const meta = [isAr() ? w.mediumAr : w.mediumEn, w.dimensions, w.year ? num(w.year) : ''].filter(Boolean).join(' · ');
+  const note = isAr() ? (w.noteAr || '') : '';
+  const people = (w.personIds || []).map(personById).filter(Boolean);
+  return `<div class="wrap">
+    <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(workTitle(w) || t('untitled'))}</span></div>
+    <figure class="work-figure">
+      ${w.photoId ? `<img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" />` : `<div class="empty">${t('noPhotos')}</div>`}
+      <figcaption class="work-caption">
+        <div class="wc-title">${esc(workTitle(w) || t('untitled'))}</div>
+        ${meta ? `<div class="wc-meta">${esc(meta)}</div>` : ''}
+        ${people.length ? `<div class="wc-meta">${people.map((p) => `<a href="#/person/${p.id}">${esc(personName(p))}</a>`).join(' · ')}</div>` : ''}
+        ${note ? `<p class="wc-note">${esc(note)}</p>` : ''}
+        ${(rooms.length || ed) ? `<div class="wc-meta" style="margin-top:10px">${t('belongsTo')}:
+          ${rooms.map((r) => `<a href="#/room/${r.id}">${esc(roomTitle(r))}</a>`).join(' · ')}
+          ${ed ? `<a href="#/edition/${ed.id}">${esc(editionTitle(ed))}</a>` : ''}</div>` : ''}
+        <div class="head-actions" style="margin-top:16px">
+          <button class="btn" data-act="edit-work" data-id="${w.id}">${t('editWork')}</button>
+          <button class="btn btn-danger" data-act="del-work" data-id="${w.id}">${t('del')}</button>
+        </div>
+        ${contactLine()}
+      </figcaption>
+    </figure>
+  </div>`;
+}
+
+function contactLine() {
+  const c = state.series && state.series.contact;
+  if (!c) return '';
+  return `<p class="wc-meta" style="margin-top:18px">${t('contactLine')}: ${esc(c)}</p>`;
+}

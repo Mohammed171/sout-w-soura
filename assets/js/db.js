@@ -1,8 +1,8 @@
 /* IndexedDB, one small database per browser. No server, no sync. */
 
 const NAME = 'sout-w-soura';
-const VERSION = 1;
-export const STORES = ['meta', 'people', 'editions', 'songs', 'works', 'photos'];
+const VERSION = 2;
+export const STORES = ['meta', 'people', 'editions', 'songs', 'works', 'photos', 'rooms'];
 
 let dbp = null;
 
@@ -16,6 +16,21 @@ export function openDB() {
         if (!db.objectStoreNames.contains(name)) {
           db.createObjectStore(name, { keyPath: name === 'meta' ? 'k' : 'id' });
         }
+      }
+      // v2: paintings stopped belonging to an evening only. Existing records
+      // get the new fields, and keep the edition they were recorded under.
+      if (db.objectStoreNames.contains('works') && req.transaction) {
+        const works = req.transaction.objectStore('works');
+        const cursorReq = works.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const w = cursor.value;
+          if (!Array.isArray(w.roomIds) || !('editionId' in w)) {
+            cursor.update({ ...w, editionId: w.editionId || '', roomIds: Array.isArray(w.roomIds) ? w.roomIds : [] });
+          }
+          cursor.continue();
+        };
       }
     };
     req.onsuccess = () => resolve(req.result);
