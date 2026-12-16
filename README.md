@@ -1,6 +1,6 @@
 # أرشيف صوت وصورة · Sout w Soura archive
 
-أرشيف ثنائي اللغة لأمسيات «صوت وصورة»: كل أمسية صانع أغنية مصري واحد، تغنّي الفرقة أغانيه، ويتحدث أفراد من عائلته عنه، وتُعلَّق لوحات محمد عبد الله لصاحب الليلة ودائرته ثم تُهدى إلى العائلة.
+أرشيف ثنائي اللغة لأمسيات «صوت وصورة»: كل أمسية صانع أغنية مصري واحد، تغنّي الفرقة أغانيه، ويتحدث أفراد من عائلته عنه، وتُعلَّق لوحات محمد عبداللا لصاحب الليلة ودائرته ثم تُهدى إلى العائلة.
 
 A bilingual archive for **Sout w Soura** («Visuals in Sounds»): concert evenings, one Egyptian songwriter at a time. The band performs that figure's songs, members of the family speak about them, and Mohamed Abdella's portraits of the figure and their circle hang in the room before going to the family as a gift.
 

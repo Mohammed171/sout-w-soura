@@ -5,13 +5,15 @@
    photograph albums start empty. Mohamed fills them in from the app.
    Provenance for each line is written down in README.md. */
 
+export const SEED_VERSION = 2;
+
 export const SEED = {
   series: {
     k: 'series',
     titleAr: 'صوت وصورة',
     titleEn: 'Sout w Soura',
     latin: 'Visuals in Sounds',
-    artistAr: '',
+    artistAr: 'محمد عبداللا',
     artistEn: 'Mohamed Abdella',
     blurbAr: 'في كل أمسية تغنّي الفرقة لصانع أغنية مصري، ويتحدث أفراد من عائلته عنه، وتُعلَّق لوحات لصاحب الليلة ودائرته، ثم تُهدى إلى العائلة.',
     blurbEn: 'Each evening the band performs one Egyptian songwriter\'s songs, members of that person\'s family speak about them, and portraits of the figure and their circle hang in the room before going to the family as a gift.',

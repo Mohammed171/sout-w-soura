@@ -4,7 +4,7 @@
 
 import { haystack, match } from './normalize.js';
 import { openDB, getAll, getOne, put, del, uid, clearStore } from './db.js';
-import { SEED } from './seed.js';
+import { SEED, SEED_VERSION } from './seed.js';
 import { t, tx, setLang, getLang, MONTHS_AR, MONTHS_EN } from './i18n.js';
 import { renderPack } from './print.js';
 
@@ -117,11 +117,21 @@ function tagPerson(id, extraClass = '') {
 
 async function seedIfNeeded() {
   const seeded = await getOne('meta', 'seed');
-  if (seeded) return;
-  await put('meta', SEED.series);
-  for (const p of SEED.people) await put('people', p);
-  for (const e of SEED.editions) await put('editions', e);
-  await put('meta', { k: 'seed', v: 1, at: new Date().toISOString() });
+  if (!seeded) {
+    await put('meta', SEED.series);
+    for (const p of SEED.people) await put('people', p);
+    for (const e of SEED.editions) await put('editions', e);
+    await put('meta', { k: 'seed', v: SEED_VERSION, at: new Date().toISOString() });
+    return;
+  }
+  if ((seeded.v || 1) < SEED_VERSION) {
+    const series = await getOne('meta', 'series');
+    // Only fills a blank the person left blank; never overwrites what he typed.
+    if (series && !series.artistAr && SEED.series.artistAr) {
+      await put('meta', { ...series, artistAr: SEED.series.artistAr });
+    }
+    await put('meta', { k: 'seed', v: SEED_VERSION, at: new Date().toISOString() });
+  }
 }
 
 async function loadAll() {
