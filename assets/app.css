@@ -597,3 +597,13 @@ html[dir="ltr"] .work-caption .wc-title { font-family: var(--font-en); }
 .site-foot .foot-data { font-size: .8rem; margin-top: 10px; }
 .site-foot .foot-data a { color: var(--ink-3); text-decoration: none; border-bottom: 1px solid var(--line); }
 .site-foot .foot-data a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ------------------------------------------------------------- paintings
+   Each crop is shown at its own pixel width. Small works stay small instead
+   of being stretched to match the large ones, and nothing is upscaled. */
+.gallery-works { columns: auto; display: flex; flex-wrap: wrap; gap: clamp(16px, 3vw, 32px); align-items: flex-start; }
+.gallery-works > .plate { flex: 0 1 auto; margin: 0; max-width: 100%; }
+.gallery-works > .plate.pl-wide { flex: 1 0 100%; }
+.gallery-works > .plate .pl-img { max-width: 100%; }
+.gallery-works > .plate .pl-img img { width: 100%; height: auto; }
+@media screen and (max-width: 700px) { .gallery-works { gap: 18px; justify-content: center; } }

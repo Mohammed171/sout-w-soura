@@ -180,6 +180,7 @@ export function renderRoomPack(id, state, h) {
   }
   const works = roomWorks(r);
   const videos = (r.videos || []).filter((v) => v && v.src);
+  const photos = (r.photoIds || []).map((id) => state.photos.find((p) => p.id === id)).filter(Boolean);
   const seriesAr = state.series.titleAr || 'صوت وصورة';
   const seriesEn = state.series.titleEn || 'Sout w Soura';
   const artist = isAr() ? (state.series.artistAr || state.series.artistEn) : (state.series.artistEn || state.series.artistAr);
@@ -188,7 +189,9 @@ export function renderRoomPack(id, state, h) {
   const platesPerSheet = 4;
   const chunks = [];
   for (let i = 0; i < works.length; i += platesPerSheet) chunks.push(works.slice(i, i + platesPerSheet));
-  const totalSheets = 2 + chunks.length;
+  const photoChunks = [];
+  for (let i = 0; i < photos.length; i += 4) photoChunks.push(photos.slice(i, i + 4));
+  const totalSheets = 2 + chunks.length + photoChunks.length;
 
   const head = (label, n) => `<div class="sheet-head"><span>${esc(seriesAr)} · ${esc(seriesEn)}</span><span>${esc(label)} · ${num(n)}</span></div>`;
   const foot = (n) => `<div class="sheet-foot"><span>${esc(roomTitle(r))}</span><span>${t('packPage')} ${num(n)} / ${num(totalSheets)}</span></div>`;
@@ -229,11 +232,29 @@ export function renderRoomPack(id, state, h) {
     <div class="pack-plates">
       ${chunk.map((w) => `<div class="pp">
         ${w.photoId ? `<img src="${photoURL(w.photoId, true)}" alt="" />` : `<div style="aspect-ratio:4/3;background:#f2eee3;display:grid;place-items:center;font-size:8pt;color:#8a8271">${isAr() ? 'لا صورة' : 'no photograph'}</div>`}
-        <div class="pp-t">${esc(workTitle(w) || (isAr() ? 'بلا عنوان' : 'Untitled'))}</div>
+        ${workTitle(w) ? `<div class="pp-t">${esc(workTitle(w))}</div>` : ''}
         ${meta(w) ? `<div class="pp-m">${esc(meta(w))}</div>` : ''}
       </div>`).join('')}
     </div>
     ${foot(3 + idx)}
+  </section>`).join('');
+
+  const photoSheets = photoChunks.map((chunk, idx) => `<section class="sheet">
+    ${head(t('photos'), 3 + chunks.length + idx)}
+    <h2 class="st">${t('photos')}</h2>
+    <p class="st-sub">${esc(roomTitle(r))}</p>
+    <div class="pack-plates">
+      ${chunk.map((p) => {
+        const cap = isAr() ? (p.captionAr || p.captionEn) : (p.captionEn || p.captionAr);
+        const note = isAr() ? (p.noteAr || '') : (p.noteEn || '');
+        return `<div class="pp">
+          <img src="${photoURL(p.id, true)}" alt="" />
+          ${cap ? `<div class="pp-t">${esc(cap)}</div>` : ''}
+          ${note ? `<div class="pp-m">${esc(note)}</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
+    ${foot(3 + chunks.length + idx)}
   </section>`).join('');
 
   const listSheet = `<section class="sheet">
@@ -241,8 +262,9 @@ export function renderRoomPack(id, state, h) {
     <h2 class="st">${t('packWorksList')}</h2>
     <p class="st-sub">${esc(roomTitle(r))} · ${num(works.length)} ${esc(t('paintingsCount'))}</p>
     <div class="pack-list-works">
-      ${works.map((w, i) => `<div>${num(i + 1)}. <b>${esc(workTitle(w) || (isAr() ? 'بلا عنوان' : 'Untitled'))}</b>${meta(w) ? ` — ${esc(meta(w))}` : ''}</div>`).join('')}
+      ${works.map((w, i) => `<div>${num(i + 1)}. ${workTitle(w) ? `<b>${esc(workTitle(w))}</b>` : ''}${meta(w) ? ` — ${esc(meta(w))}` : ''}</div>`).join('')}
     </div>
+    ${works.some((w) => !workTitle(w)) ? `<p class="sheet-note">${isAr() ? 'بعض اللوحات في هذه القاعة بلا عنوان مسجَّل بعد.' : 'Some paintings in this room have no recorded title yet.'}</p>` : ''}
     ${videos.length ? `<p class="sheet-note">${isAr() ? 'مع القاعة فيديو:' : 'The room has video:'} ${videos.map((v) => esc(isAr() ? (v.titleAr || v.titleEn || '') : (v.titleEn || v.titleAr || ''))).filter(Boolean).join(' · ') || num(videos.length)}</p>` : ''}
     ${foot(totalSheets)}
   </section>`;
@@ -257,6 +279,7 @@ export function renderRoomPack(id, state, h) {
     ${cover}
     ${intro}
     ${plateSheets}
+    ${photoSheets}
     ${listSheet}
   </div>`;
 }

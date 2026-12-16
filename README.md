@@ -68,6 +68,22 @@ If a fact is missing from a page, the page says so («لم يُسجَّل بعد
 
 The paintings have their own side of the site: rooms as he groups them, each with a short text, its paintings in a known order, and an optional video that only loads when pressed. Every painting has its own page, and every room prints as its own A4 document.
 
+### اللوحات · The paintings
+
+الصور المعروضة في القاعات مصوّرة في المعرض، وفي بعضها أكثر من لوحة. لذلك كل لوحة قُصّت من الصورة إلى ملفها الخاص، ومُدَّت إلى مستطيل حين كانت مصوّرة بميل، وبقيت الصورة الأصلية كما هي. لا شيء كُبِّر ولا أُعيد رسمه، وانعكاس الزجاج والعلامة المائية تُركا كما هما.
+
+The photographs in the rooms were taken in the exhibition, and some of them hold more than one painting. Each painting was cut out into its own file and straightened where it was photographed at an angle; the original photograph stays untouched. Nothing was upscaled or retouched, and the glass reflections and the watermark are left as they are.
+
+- `media/works/` يحمل اللوحات المقصوصة وصورها المصغّرة (`-t.jpg`).
+- تُعرض كل لوحة بعرضها الحقيقي بالبكسل، ولا تُكبَّر أبداً. الصغيرة تبقى صغيرة.
+- أسماء اللوحات الآن أوصاف مؤقتة (مثل «عازف العود»)، وكل سجل لوحة يحمل `titleIsPlaceholder: true` حتى تُستبدل بالأسماء الحقيقية في مرة واحدة.
+- الصور كلها تصوير **رمضان الشبيبي**، والاعتماد مكتوب على كل صورة.
+
+- `media/works/` holds the cropped paintings and their thumbnails (`-t.jpg`).
+- Every painting is shown at its own pixel width and never stretched. A small one stays small.
+- The titles are temporary descriptions for now, and each work record carries `titleIsPlaceholder: true` so the real titles can be swapped in one pass.
+- All these photographs are by **Ramadan El-Shebeiny**, credited on each one.
+
 ![الوثيقة](screenshots/pack.png)
 
 ---
@@ -103,6 +119,7 @@ assets/js/print.js      the evening pack and the room pack
 robots.txt, sitemap.xml
 assets/js/db.js         IndexedDB wrapper (meta, people, editions, songs, works, photos)
 assets/js/seed.js       the two evenings and the next one, as facts only
+media/works/            the paintings, cropped out of the exhibition photographs
 assets/js/normalize.js  Arabic normalisation for search
 assets/js/i18n.js       Arabic and English copy
 ```

@@ -89,11 +89,26 @@ function photoURL(id, thumb = false) {
   if (state.urls.has(key)) return state.urls.get(key);
   const p = photoById(id);
   if (!p) return '';
+  if (p.src) {
+    const url = U(thumb && p.thumb ? p.thumb : p.src);
+    state.urls.set(key, url);
+    return url;
+  }
   const blob = (thumb && p.thumb) ? p.thumb : p.blob;
   if (!blob) return '';
   const url = URL.createObjectURL(blob);
   state.urls.set(key, url);
   return url;
+}
+
+function photoCard(p) {
+  const cap = isAr() ? (p.captionAr || p.captionEn) : (p.captionEn || p.captionAr);
+  const alt = p.altAr || cap || '';
+  return `<figure class="photo">
+    <img src="${photoURL(p.id, true)}" alt="${esc(alt)}" data-act="zoom-photo" data-id="${p.id}" loading="lazy" />
+    <button class="del" data-act="del-photo" data-id="${p.id}" aria-label="${t('del')}">✕</button>
+    ${cap ? `<figcaption class="cap">${esc(cap)}</figcaption>` : ''}
+  </figure>`;
 }
 
 function forgetPhotoURLs(id) {
@@ -128,15 +143,47 @@ async function seedIfNeeded() {
     await put('meta', SEED.series);
     for (const p of SEED.people) await put('people', p);
     for (const e of SEED.editions) await put('editions', e);
+    for (const ph of SEED.photos || []) await put('photos', ph);
+    for (const w of SEED.works || []) await put('works', w);
+    for (const r of SEED.rooms || []) await put('rooms', r);
     await put('meta', { k: 'seed', v: SEED_VERSION, at: new Date().toISOString() });
     return;
   }
-  if ((seeded.v || 1) < SEED_VERSION) {
+  const v = seeded.v || 1;
+  if (v < 2) {
     const series = await getOne('meta', 'series');
     // Only fills a blank the person left blank; never overwrites what he typed.
     if (series && !series.artistAr && SEED.series.artistAr) {
       await put('meta', { ...series, artistAr: SEED.series.artistAr });
     }
+  }
+  if (v < SEED_VERSION) {
+    // Content that arrived later, added once and only if it is not already
+    // there, so his own edits and additions are never touched.
+    for (const ph of SEED.photos || []) {
+      if (!(await getOne('photos', ph.id))) await put('photos', ph);
+    }
+    for (const w of SEED.works || []) {
+      if (!(await getOne('works', w.id))) await put('works', w);
+    }
+    for (const r of SEED.rooms || []) {
+      if (!(await getOne('rooms', r.id))) await put('rooms', r);
+    }
+    /* The five placeholders that stood in for paintings with an exhibition
+       photograph are gone now that the works are cropped out of those
+       photographs. Drop them, and point their room at the real works. */
+    const stale = ['w-r1', 'w-r2', 'w-r3', 'w-r4', 'w-r5'];
+    for (const id of stale) {
+      if (await getOne('works', id)) await del('works', id);
+    }
+    for (const seedRoom of SEED.rooms || []) {
+      const cur = await getOne('rooms', seedRoom.id);
+      if (cur && (cur.workIds || []).some((id) => stale.includes(id))) {
+        await put('rooms', { ...cur, workIds: seedRoom.workIds || [] });
+      }
+    }
+  }
+  if (v < SEED_VERSION) {
     await put('meta', { k: 'seed', v: SEED_VERSION, at: new Date().toISOString() });
   }
 }
@@ -163,7 +210,7 @@ async function loadAll() {
   // room the order is the one he set, and that lives in the room itself
   state.works = works.sort((a, b) => String(a.titleAr || a.titleEn || '').localeCompare(String(b.titleAr || b.titleEn || ''), 'ar'));
   state.rooms = rooms.sort((a, b) => (a.order || 0) - (b.order || 0));
-  state.photos = photos;
+  state.photos = photos.sort((a, b) => ((a.order || 999) - (b.order || 999)) || String(a.id).localeCompare(String(b.id)));
   buildIndex();
 }
 
@@ -339,7 +386,8 @@ function updateMeta() {
   } else if (seg[0] === 'work' && seg[1]) {
     const w = workById(seg[1]);
     if (w) {
-      title = `${workTitle(w) || (isAr() ? 'بلا عنوان' : 'Untitled')} · ${base}`;
+      const roomOf = (w.roomIds || []).map(roomById).filter(Boolean)[0];
+      title = `${workTitle(w) || (roomOf ? roomTitle(roomOf) : t('worksTitle'))} · ${base}`;
       if (w.photoId) img = photoURL(w.photoId, true);
     }
   } else if (seg[0] === 'edition' && seg[1]) {
@@ -475,7 +523,9 @@ function viewEdition(id) {
   const ar = isAr();
   const songs = state.songs.filter((s) => s.editionId === e.id).sort((a, b) => (a.order || 0) - (b.order || 0));
   const works = state.works.filter((w) => w.editionId === e.id);
-  const photos = state.photos.filter((p) => p.editionId === e.id);
+  const editionRooms = state.rooms.filter((r) => r.editionId === e.id);
+  const roomPhotoIds = editionRooms.flatMap((r) => r.photoIds || []);
+  const photos = state.photos.filter((p) => p.editionId === e.id || roomPhotoIds.includes(p.id));
   const venue = ar ? (e.venueAr || e.venueEn) : (e.venueEn || e.venueAr);
   const city = ar ? (e.cityAr || e.cityEn) : (e.cityEn || e.cityAr);
   const band = ar ? (e.bandAr || e.bandEn) : (e.bandEn || e.bandAr);
@@ -532,14 +582,7 @@ function viewEdition(id) {
     </article>`;
   }).join('');
 
-  const photoCards = photos.map((p) => {
-    const cap = ar ? (p.captionAr || p.captionEn) : (p.captionEn || p.captionAr);
-    return `<figure class="photo">
-      <img src="${photoURL(p.id, true)}" alt="${esc(cap || '')}" data-act="zoom-photo" data-id="${p.id}" loading="lazy" />
-      <button class="del" data-act="del-photo" data-id="${p.id}" aria-label="${t('del')}">✕</button>
-      ${cap ? `<figcaption class="cap">${esc(cap)}</figcaption>` : ''}
-    </figure>`;
-  }).join('');
+  const photoCards = photos.map(photoCard).join('');
 
   return `<div class="wrap">
     <div class="crumb">
@@ -572,6 +615,7 @@ function viewEdition(id) {
         ${fact(t('venue'), venue ? `${esc(venue)}${city ? ` <span class="muted">· ${esc(city)}</span>` : ''}` : `<span class="muted">${t('notRecorded')}</span>`)}
         ${fact(t('band'), band ? esc(band) : `<span class="muted">${t('notRecorded')}</span>`)}
         ${fact(t('bandLeader'), leaders.length ? leaders.map((p) => `<a href="#/person/${p.id}">${esc(personName(p))}</a>`).join('، ') : '')}
+        ${fact(t('room'), editionRooms.length ? editionRooms.map((r) => `<a href="#/room/${r.id}">${esc(roomTitle(r))}</a>`).join('، ') : '')}
         ${fact(t('familySpoke'), (speakersNote || speakers.length)
           ? `${speakers.map((p) => `<a href="#/person/${p.id}">${esc(personName(p))}</a>`).join('، ')}${speakersNote ? (speakers.length ? '<br>' : '') + esc(speakersNote) : ''}`
           : '')}
@@ -1373,6 +1417,8 @@ function openRoomForm(roomId) {
         titleAr, titleEn,
         textAr: v('textAr').trim(), textEn: v('textEn').trim(),
         workIds: chosen,
+        photoIds: r.photoIds || [],
+        editionId: r.editionId || '',
         videos: parseVideos(v('videos')),
         order: r.order || state.rooms.length + 1,
       };
@@ -1710,9 +1756,13 @@ function wireShell() {
     else if (act === 'zoom-photo') {
       const p = photoById(id);
       if (p) {
+        const cap = (isAr() ? (p.captionAr || p.captionEn) : (p.captionEn || p.captionAr)) || t('photos');
+        const note = isAr() ? (p.noteAr || p.noteEn) : (p.noteEn || p.noteAr);
         openDialog({
-          title: (isAr() ? (p.captionAr || p.captionEn) : (p.captionEn || p.captionAr)) || t('photos'),
-          body: `<img src="${photoURL(id, false)}" alt="" style="width:100%;border-radius:6px" />`,
+          title: cap,
+          body: `<img src="${photoURL(id, false)}" alt="${esc(p.altAr || cap)}" style="width:100%;border-radius:6px" />
+            ${note ? `<p class="block-note" style="margin-top:10px">${esc(note)}</p>` : ''}
+            ${p.credit ? `<p class="block-note">${esc(p.credit)}</p>` : ''}`,
           submitLabel: t('cancel'),
           onSubmit: async () => true,
         });
@@ -1776,16 +1826,22 @@ init().catch((err) => {
 /* ---------------------------------------------------------------- rooms */
 
 function plate(w, link = true) {
+  const ph = w.photoId ? photoById(w.photoId) : null;
   const img = w.photoId
     ? `<img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" loading="lazy" />`
     : `<span class="pl-none">${isAr() ? 'لا صورة' : 'no photograph'}</span>`;
+  /* A crop is shown at its own pixel width and never stretched: the
+     photographs came from a phone and some works are small in them. */
+  const natW = ph && ph.w ? ` style="max-width:${ph.w}px"` : '';
   const meta = [isAr() ? w.mediumAr : w.mediumEn, w.dimensions, w.year ? num(w.year) : ''].filter(Boolean).join(' · ');
+  const title = workTitle(w);
   const inner = `<div class="pl-img">${img}</div>
     <div class="pl-cap">
-      <span class="pl-title">${esc(workTitle(w) || t('untitled'))}</span>
+      ${title ? `<span class="pl-title">${esc(title)}</span>` : ''}
       ${meta ? `<span class="pl-meta">${esc(meta)}</span>` : ''}
     </div>`;
-  return link ? `<a class="plate" href="#/work/${w.id}">${inner}</a>` : `<div class="plate">${inner}</div>`;
+  const cls = `plate${w.wide ? ' pl-wide' : ''}`;
+  return link ? `<a class="${cls}"${natW} href="#/work/${w.id}">${inner}</a>` : `<div class="${cls}"${natW}>${inner}</div>`;
 }
 
 function viewRooms() {
@@ -1810,7 +1866,7 @@ function viewRooms() {
   const loose = state.works.filter((w) => !(w.roomIds || []).length);
   const looseHtml = loose.length ? `<section class="block">
     <div class="block-head"><h2>${t('standaloneWorks')}</h2><span class="count">${num(loose.length)}</span></div>
-    <div class="gallery">${loose.map((w) => plate(w)).join('')}</div>
+    <div class="gallery gallery-works">${loose.map((w) => plate(w)).join('')}</div>
   </section>` : '';
 
   return `<div class="wrap">
@@ -1853,6 +1909,8 @@ function viewRoom(id) {
   const r = roomById(id);
   if (!r) return notFound();
   const works = roomWorks(r);
+  const roomPhotos = (r.photoIds || []).map(photoById).filter(Boolean);
+  const evening = r.editionId ? editionById(r.editionId) : null;
   return `<div class="wrap">
     <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(roomTitle(r))}</span></div>
     <div class="room-hero">
@@ -1860,6 +1918,7 @@ function viewRoom(id) {
       ${(isAr() ? r.titleEn : r.titleAr) ? `<p class="ed-latin">${esc(isAr() ? (r.titleEn || '') : (r.titleAr || ''))}</p>` : ''}
       ${roomText(r) ? `<p class="room-text">${esc(roomText(r))}</p>` : ''}
       <div class="head-actions" style="margin-top:18px">
+        ${evening ? `<a class="btn" href="#/edition/${evening.id}">${esc(editionTitle(evening))}</a>` : ''}
         <a class="btn" href="#/print/room/${r.id}">${t('printRoomPack')}</a>
         <button class="btn" data-act="edit-room" data-id="${r.id}">${t('editRoom')}</button>
         <button class="btn btn-danger" data-act="del-room" data-id="${r.id}">${t('deleteRoom')}</button>
@@ -1873,10 +1932,15 @@ function viewRoom(id) {
         <span class="grow"></span>
         <button class="btn btn-sm" data-act="add-work" data-room="${r.id}">${t('addWork')}</button>
       </div>
-      ${works.length ? `<div class="gallery">${works.map((w) => plate(w)).join('')}</div>`
+      ${works.length ? `<div class="gallery gallery-works">${works.map((w) => plate(w)).join('')}</div>`
         : `<div class="empty"><p class="empty-title">${t('noWorksInRoom')}</p><p>${t('noWorksBody')}</p>
            <button class="btn btn-accent" data-act="add-work" data-room="${r.id}">${t('addWork')}</button></div>`}
     </section>
+
+    ${roomPhotos.length ? `<section class="block">
+      <div class="block-head"><h2>${t('photos')}</h2><span class="count">${num(roomPhotos.length)}</span></div>
+      <div class="photo-grid">${roomPhotos.map(photoCard).join('')}</div>
+    </section>` : ''}
 
     ${videoBlock(r.videos)}
   </div>`;
@@ -1886,16 +1950,17 @@ function viewWork(id) {
   const w = workById(id);
   if (!w) return notFound();
   const rooms = (w.roomIds || []).map(roomById).filter(Boolean);
+  const heading = workTitle(w) || (rooms.length ? roomTitle(rooms[0]) : t('worksTitle'));
   const ed = w.editionId ? editionById(w.editionId) : null;
   const meta = [isAr() ? w.mediumAr : w.mediumEn, w.dimensions, w.year ? num(w.year) : ''].filter(Boolean).join(' · ');
   const note = isAr() ? (w.noteAr || '') : '';
   const people = (w.personIds || []).map(personById).filter(Boolean);
   return `<div class="wrap">
-    <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(workTitle(w) || t('untitled'))}</span></div>
+    <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(heading)}</span></div>
     <figure class="work-figure">
-      ${w.photoId ? `<img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" />` : `<div class="empty">${t('noPhotos')}</div>`}
+      ${w.photoId ? `<img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" style="max-width:${(photoById(w.photoId) || {}).w || 0}px" />` : `<div class="empty">${t('noPhotos')}</div>`}
       <figcaption class="work-caption">
-        <div class="wc-title">${esc(workTitle(w) || t('untitled'))}</div>
+        ${workTitle(w) ? `<div class="wc-title">${esc(workTitle(w))}</div>` : ''}
         ${meta ? `<div class="wc-meta">${esc(meta)}</div>` : ''}
         ${people.length ? `<div class="wc-meta">${people.map((p) => `<a href="#/person/${p.id}">${esc(personName(p))}</a>`).join(' · ')}</div>` : ''}
         ${note ? `<p class="wc-note">${esc(note)}</p>` : ''}
