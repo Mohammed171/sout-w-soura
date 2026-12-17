@@ -140,3 +140,13 @@ Data model, in one line each: an **edition** holds dates, venue, honoured people
 ## Licence
 
 MIT © 2026 Mohamed Abdella — see [LICENSE](LICENSE).
+
+## How the paintings are shown
+
+Each work hangs in a frame with a mat on one continuous wall, the same frame
+for every work so the set reads as one hang. That is CSS only, in
+`assets/app.css` (`.gallery-works`, `.plate .pl-img`, `.work-frame`).
+
+The photographs themselves are not touched: each file is the original frame
+cropped down to the canvas and saved at its own pixel size. No colour grading,
+no sharpening, no resizing. Small works hang small and are never scaled up.

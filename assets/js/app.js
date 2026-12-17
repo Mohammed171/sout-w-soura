@@ -161,7 +161,11 @@ async function seedIfNeeded() {
     // Content that arrived later, added once and only if it is not already
     // there, so his own edits and additions are never touched.
     for (const ph of SEED.photos || []) {
-      if (!(await getOne('photos', ph.id))) await put('photos', ph);
+      const cur = await getOne('photos', ph.id);
+      if (!cur) await put('photos', ph);
+      /* Same photograph, re-cropped: only its pixel size is corrected, never
+         a caption or a credit he may have changed. */
+      else if (cur.w !== ph.w || cur.h !== ph.h) await put('photos', { ...cur, w: ph.w, h: ph.h });
     }
     for (const w of SEED.works || []) {
       if (!(await getOne('works', w.id))) await put('works', w);
@@ -1832,7 +1836,9 @@ function plate(w, link = true) {
     : `<span class="pl-none">${isAr() ? 'لا صورة' : 'no photograph'}</span>`;
   /* A crop is shown at its own pixel width and never stretched: the
      photographs came from a phone and some works are small in them. */
-  const natW = ph && ph.w ? ` style="max-width:${ph.w}px"` : '';
+  /* the plate carries the frame and the mat, so its cap is the photograph's
+     own width plus the 42px of frame the CSS draws around it */
+  const natW = ph && ph.w ? ` style="max-width:${ph.w + 42}px"` : '';
   const meta = [isAr() ? w.mediumAr : w.mediumEn, w.dimensions, w.year ? num(w.year) : ''].filter(Boolean).join(' · ');
   const title = workTitle(w);
   const inner = `<div class="pl-img">${img}</div>
@@ -1958,7 +1964,7 @@ function viewWork(id) {
   return `<div class="wrap">
     <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(heading)}</span></div>
     <figure class="work-figure">
-      ${w.photoId ? `<img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" style="max-width:${(photoById(w.photoId) || {}).w || 0}px" />` : `<div class="empty">${t('noPhotos')}</div>`}
+      ${w.photoId ? `<div class="work-frame" style="max-width:${((photoById(w.photoId) || {}).w || 0) + 46}px"><img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" /></div>` : `<div class="empty">${t('noPhotos')}</div>`}
       <figcaption class="work-caption">
         ${workTitle(w) ? `<div class="wc-title">${esc(workTitle(w))}</div>` : ''}
         ${meta ? `<div class="wc-meta">${esc(meta)}</div>` : ''}
