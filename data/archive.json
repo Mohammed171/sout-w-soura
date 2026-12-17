@@ -1,7 +1,7 @@
 {
  "app": "sout-w-soura-archive",
  "version": 1,
- "updatedAt": "2026-12-17T10:16:49.381Z",
+ "updatedAt": "2026-12-17T10:10:28.691Z",
  "series": {
   "k": "series",
   "titleAr": "صوت وصورة",
@@ -298,9 +298,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "عازف العود",
+   "titleAr": "الأستاذ/ رياض السنباطي",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -316,9 +316,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "عازف الجيتار",
+   "titleAr": "الأستاذ/ محمد القصبجي",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -334,9 +334,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "رجل وامرأة",
+   "titleAr": "الست والشيخ زكريا أحمد",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -352,9 +352,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "الجمهور",
+   "titleAr": "روح الست",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -370,9 +370,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "قائد الأوركسترا",
+   "titleAr": "كمان مرة يا ست",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -388,9 +388,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "سيدة متكئة",
+   "titleAr": "هائمة",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -406,9 +406,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "عازف الكمان",
+   "titleAr": "عازف الربابة",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -424,9 +424,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "رجل متكئ",
+   "titleAr": "الشاعر الأستاذ/ أحمد رامي",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "wide": true,
    "mediumAr": "",
    "mediumEn": "",
@@ -443,9 +443,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "امرأة على أحمر",
+   "titleAr": "الرقصة الأخيرة",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -461,9 +461,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "على الميكروفون",
+   "titleAr": "الست",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "wide": true,
    "mediumAr": "",
    "mediumEn": "",
@@ -480,9 +480,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "واقفة",
+   "titleAr": "الست بالعباية اللف",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -498,9 +498,9 @@
    "roomIds": [
     "rm-rouh-el-sett"
    ],
-   "titleAr": "اللوحة داخل اللوحة",
+   "titleAr": "الست تتأمل نفسها",
    "titleEn": "",
-   "titleIsPlaceholder": true,
+   "titleIsPlaceholder": false,
    "mediumAr": "",
    "mediumEn": "",
    "dimensions": "",
@@ -509,60 +509,6 @@
    "personIds": [],
    "noteAr": "",
    "photoId": "ph-c12"
-  },
-  {
-   "id": "w-c13",
-   "editionId": "",
-   "roomIds": [
-    "rm-rouh-el-sett"
-   ],
-   "titleAr": "الحامل",
-   "titleEn": "",
-   "titleIsPlaceholder": true,
-   "mediumAr": "",
-   "mediumEn": "",
-   "dimensions": "",
-   "year": "",
-   "status": "exhibited",
-   "personIds": [],
-   "noteAr": "",
-   "photoId": "ph-c13"
-  },
-  {
-   "id": "w-c14",
-   "editionId": "",
-   "roomIds": [
-    "rm-rouh-el-sett"
-   ],
-   "titleAr": "بورتريه",
-   "titleEn": "",
-   "titleIsPlaceholder": true,
-   "mediumAr": "",
-   "mediumEn": "",
-   "dimensions": "",
-   "year": "",
-   "status": "exhibited",
-   "personIds": [],
-   "noteAr": "",
-   "photoId": "ph-c14"
-  },
-  {
-   "id": "w-c15",
-   "editionId": "",
-   "roomIds": [
-    "rm-rouh-el-sett"
-   ],
-   "titleAr": "بورتريه",
-   "titleEn": "",
-   "titleIsPlaceholder": true,
-   "mediumAr": "",
-   "mediumEn": "",
-   "dimensions": "",
-   "year": "",
-   "status": "exhibited",
-   "personIds": [],
-   "noteAr": "",
-   "photoId": "ph-c15"
   }
  ],
  "rooms": [
@@ -585,11 +531,8 @@
     "w-c06",
     "w-c01",
     "w-c05",
-    "w-c13",
     "w-c12",
-    "w-c11",
-    "w-c14",
-    "w-c15"
+    "w-c11"
    ],
    "photoIds": [],
    "videos": []
@@ -1073,48 +1016,6 @@
    "noteAr": "",
    "w": 231,
    "h": 314
-  },
-  {
-   "order": 33,
-   "id": "ph-c13",
-   "editionId": "",
-   "roomId": "",
-   "creditAr": "تصوير: رمضان الشبيبي",
-   "src": "media/works/p13-easel.jpg",
-   "thumb": "media/works/p13-easel-t.jpg",
-   "captionAr": "",
-   "altAr": "",
-   "noteAr": "",
-   "w": 239,
-   "h": 311
-  },
-  {
-   "order": 34,
-   "id": "ph-c14",
-   "editionId": "",
-   "roomId": "",
-   "creditAr": "تصوير: رمضان الشبيبي",
-   "src": "media/works/d7-woman.jpg",
-   "thumb": "media/works/d7-woman-t.jpg",
-   "captionAr": "",
-   "altAr": "",
-   "noteAr": "",
-   "w": 224,
-   "h": 166
-  },
-  {
-   "order": 35,
-   "id": "ph-c15",
-   "editionId": "",
-   "roomId": "",
-   "creditAr": "تصوير: رمضان الشبيبي",
-   "src": "media/works/d8-man.jpg",
-   "thumb": "media/works/d8-man-t.jpg",
-   "captionAr": "",
-   "altAr": "",
-   "noteAr": "",
-   "w": 236,
-   "h": 160
   }
  ]
 }
