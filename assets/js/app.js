@@ -4,7 +4,6 @@
 
 import { haystack, match } from './normalize.js';
 import { openDB, getAll, getOne, put, del, uid, clearStore } from './db.js';
-import { SEED, SEED_VERSION } from './seed.js';
 import { t, tx, setLang, getLang, MONTHS_AR, MONTHS_EN } from './i18n.js';
 import { renderPack, renderRoomPack } from './print.js';
 
@@ -137,76 +136,78 @@ function tagPerson(id, extraClass = '') {
 
 /* --------------------------------------------------------------- boot */
 
-async function seedIfNeeded() {
-  const seeded = await getOne('meta', 'seed');
-  if (!seeded) {
-    await put('meta', SEED.series);
-    for (const p of SEED.people) await put('people', p);
-    for (const e of SEED.editions) await put('editions', e);
-    for (const ph of SEED.photos || []) await put('photos', ph);
-    for (const w of SEED.works || []) await put('works', w);
-    for (const r of SEED.rooms || []) await put('rooms', r);
-    await put('meta', { k: 'seed', v: SEED_VERSION, at: new Date().toISOString() });
-    return;
-  }
-  const v = seeded.v || 1;
-  if (v < 2) {
-    const series = await getOne('meta', 'series');
-    // Only fills a blank the person left blank; never overwrites what he typed.
-    if (series && !series.artistAr && SEED.series.artistAr) {
-      await put('meta', { ...series, artistAr: SEED.series.artistAr });
+/* --------------------------------------------------------------- boot */
+
+/* The archive itself lives in data/archive.json in this repo. That file is the
+   one source of truth: it is fetched on every load, and when its bytes differ
+   from the copy this browser last saw, the browser's copy is replaced. So
+   editing the file on github.com and committing it is enough - no server, no
+   account, no token. */
+const DATA_URL = 'data/archive.json';
+
+function fingerprint(text) {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${h.toString(16)}-${text.length}`;
+}
+
+async function hasLocalArchive() {
+  const mark = await getOne('meta', 'dataHash');
+  return !!(mark && mark.v);
+}
+
+/* Edits made in the page are drafts until they are exported and committed.
+   Before the file replaces them, a copy is kept here, so nothing typed in the
+   browser disappears without a way back to it. */
+async function stashDraft() {
+  const dirty = await getOne('meta', 'dirty');
+  if (!dirty || !dirty.v) return;
+  await put('meta', {
+    k: 'draft', at: new Date().toISOString(),
+    series: state.series, people: state.people, editions: state.editions,
+    songs: state.songs, works: state.works, rooms: state.rooms, photos: state.photos,
+  });
+}
+
+async function applyArchive(data, mark) {
+  for (const url of state.urls.values()) if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+  state.urls.clear();
+  for (const store of ['people', 'editions', 'songs', 'works', 'rooms', 'photos']) await clearStore(store);
+  if (data.series) await put('meta', data.series);
+  for (const p of data.people || []) await put('people', p);
+  for (const e of data.editions || []) await put('editions', e);
+  for (const so of data.songs || []) await put('songs', so);
+  for (const w of data.works || []) await put('works', w);
+  for (const r of data.rooms || []) await put('rooms', r);
+  for (const ph of data.photos || []) await put('photos', ph);
+  await put('meta', { k: 'dataHash', v: mark, at: new Date().toISOString() });
+  await put('meta', { k: 'dirty', v: 0 });
+}
+
+async function loadArchive() {
+  let text = null;
+  try {
+    const res = await fetch(U(DATA_URL), { cache: 'no-cache' });
+    if (res.ok) text = await res.text();
+  } catch (e) { /* no network; this browser may still hold the archive */ }
+  if (text) {
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+    if (data && data.app === 'sout-w-soura-archive') {
+      const mark = fingerprint(text);
+      const stored = await getOne('meta', 'dataHash');
+      if (stored && stored.v === mark) return;   // same file: keep the local copy
+      if (stored) { await loadAll(); await stashDraft(); }
+      await applyArchive(data, mark);
+      return;
     }
   }
-  if (v < SEED_VERSION) {
-    // Content that arrived later, added once and only if it is not already
-    // there, so his own edits and additions are never touched.
-    for (const ph of SEED.photos || []) {
-      const cur = await getOne('photos', ph.id);
-      if (!cur) await put('photos', ph);
-      /* Same photograph, re-cropped: only its pixel size is corrected, never
-         a caption or a credit he may have changed. */
-      else if (cur.w !== ph.w || cur.h !== ph.h) await put('photos', { ...cur, w: ph.w, h: ph.h });
-    }
-    for (const w of SEED.works || []) {
-      const cur = await getOne('works', w.id);
-      if (!cur) await put('works', w);
-      /* Only the layout flag travels; a title, a note or a photograph he
-         changed stays exactly as he left it. */
-      else if (!!cur.wide !== !!w.wide) await put('works', { ...cur, wide: !!w.wide });
-    }
-    for (const r of SEED.rooms || []) {
-      if (!(await getOne('rooms', r.id))) await put('rooms', r);
-    }
-    /* The five placeholders that stood in for paintings with an exhibition
-       photograph are gone now that the works are cropped out of those
-       photographs. Drop them, and point their room at the real works. */
-    const stale = ['w-r1', 'w-r2', 'w-r3', 'w-r4', 'w-r5'];
-    for (const id of stale) {
-      if (await getOne('works', id)) await del('works', id);
-    }
-    for (const seedRoom of SEED.rooms || []) {
-      const cur = await getOne('rooms', seedRoom.id);
-      if (!cur) continue;
-      if ((cur.workIds || []).some((id) => stale.includes(id))) {
-        await put('rooms', { ...cur, workIds: seedRoom.workIds || [] });
-        continue;
-      }
-      /* Same paintings, and the order he is meant to see: the microphone
-         painting opens the room. Only touched when the set is unchanged, so
-         an arrangement he made himself is never overwritten. */
-      const a = [...(cur.workIds || [])].sort().join(',');
-      const b = [...(seedRoom.workIds || [])].sort().join(',');
-      if (a === b && (cur.workIds || []).join(',') !== (seedRoom.workIds || []).join(',')) {
-        await put('rooms', { ...cur, workIds: seedRoom.workIds || [] });
-      }
-    }
-  }
-  if (v < SEED_VERSION) {
-    await put('meta', { k: 'seed', v: SEED_VERSION, at: new Date().toISOString() });
-  }
+  if (await hasLocalArchive()) return;           // offline, but it is here
+  throw new Error(isAr() ? 'تعذّر تحميل بيانات الأرشيف.' : 'The archive data could not be loaded.');
 }
 
 async function loadAll() {
+  state.draft = (await getOne('meta', 'draft')) || null;
   const [series, people, editions, songs, works, rooms, photos] = await Promise.all([
     getOne('meta', 'series'), getAll('people'), getAll('editions'),
     getAll('songs'), getAll('works'), getAll('rooms'), getAll('photos'),
@@ -375,6 +376,7 @@ function render() {
   else if (seg[0] === 'print' && seg[1] === 'room' && seg[2]) { setActiveNav('works'); view.innerHTML = renderRoomPack(seg[2], state, { t, tx, isAr, num, esc, fmtDate, personName, personNameOther, photoURL, workTitle, roomTitle, roomText, roomWorks }); }
   else if (seg[0] === 'print' && seg[1]) { setActiveNav(''); view.innerHTML = renderPack(seg[1], state, { t, tx, isAr, num, esc, fmtDate, editionTitle, editionSub, personName, personNameOther, photoURL }); }
   else { view.innerHTML = notFound(); }
+  fitPlates(view);
   localizeLinks(document);
   updateMeta();
   renderContact();
@@ -872,6 +874,28 @@ function viewData() {
       <p>${esc(isAr() ? (s.blurbAr || '') : (s.blurbEn || ''))}</p>
       <div class="row"><button class="btn" data-act="edit-series">${t('editSeries')}</button></div>
     </div>
+
+    <div class="data-card">
+      <h2>${isAr() ? 'فين بيتحفظ الأرشيف' : 'Where the archive lives'}</h2>
+      <p>${isAr()
+        ? 'كل اللي على الصفحة بيتحمّل من ملف واحد في المستودع: data/archive.json. عدّله من GitHub واعمل commit، والصفحة بتتحدّث لوحدها في خلال دقيقة لكل الناس.'
+        : 'Everything on the page is loaded from one file in the repository: data/archive.json. Edit it on GitHub and commit, and the page updates itself within a minute for everyone.'}</p>
+      <p class="block-note">${isAr()
+        ? 'لو عدّلت هنا في المتصفح، التعديل بيتحفظ على جهازك لوحده ومش بيطلع لحد. نزّل نسخة من تحت وابعتلي، أو حطها في الملف بنفسك.'
+        : 'Edits made here in the browser are saved on this device only and do not reach anyone. Download a copy below and send it to me, or put it into the file yourself.'}</p>
+    </div>
+
+    ${state.draft ? `<div class="data-card">
+      <h2>${isAr() ? 'تعديلات محفوظة قبل آخر تحديث' : 'Edits kept from before the last update'}</h2>
+      <p>${isAr()
+        ? 'الملف المنشور اتغيّر، فالتعديلات اللي كانت في المتصفح اتحفظت هنا بدل ما تضيع. نزّلها، أو امسحها لو مش محتاجها.'
+        : 'The published file changed, so the edits that were in this browser were kept here instead of being lost. Download them, or discard them if you do not need them.'}</p>
+      <p class="block-note">${esc(String(state.draft.at || '').slice(0, 16).replace('T', ' '))}</p>
+      <div class="row">
+        <button class="btn" data-act="draft-download">${isAr() ? 'تنزيلها' : 'Download them'}</button>
+        <button class="btn btn-danger" data-act="draft-discard">${isAr() ? 'مسحها' : 'Discard'}</button>
+      </div>
+    </div>` : ''}
 
     <div class="data-card">
       <h2>${t('exportJson')}</h2>
@@ -1685,6 +1709,24 @@ async function exportArchive() {
   toast(t('exported'));
 }
 
+function downloadDraft() {
+  const d = state.draft;
+  if (!d) return;
+  const payload = {
+    app: 'sout-w-soura-archive', version: 1, exportedAt: d.at || new Date().toISOString(),
+    series: d.series, people: d.people, editions: d.editions, songs: d.songs,
+    works: d.works, rooms: d.rooms,
+    photos: (d.photos || []).map((ph) => ({ ...ph, blob: undefined })),
+  };
+  download(new Blob([JSON.stringify(payload)], { type: 'application/json' }), `sout-w-soura-draft-${String(d.at || '').slice(0, 10)}.json`);
+}
+
+async function discardDraft() {
+  await del('meta', 'draft');
+  state.draft = null;
+  render();
+}
+
 async function importArchive(file) {
   let data;
   try {
@@ -1790,6 +1832,8 @@ function wireShell() {
     else if (act === 'edit-person') { openPersonForm(id); }
     else if (act === 'edit-series') { openSeriesForm(); }
     else if (act === 'export') { exportArchive(); }
+    else if (act === 'draft-download') { downloadDraft(); }
+    else if (act === 'draft-discard') { discardDraft(); }
     else if (act === 'print') { window.print(); }
   });
 
@@ -1826,7 +1870,7 @@ async function init() {
   setLang(saved || 'ar');
   applyLang();
   await openDB();
-  await seedIfNeeded();
+  await loadArchive();
   await loadAll();
   wireShell();
   if (location.hash.startsWith('#/')) {
@@ -1862,6 +1906,19 @@ function plate(w, link = true) {
     </div>`;
   const cls = `plate${w.wide ? ' pl-wide' : ''}`;
   return link ? `<a class="${cls}"${natW} href="#/work/${w.id}">${inner}</a>` : `<div class="${cls}"${natW}>${inner}</div>`;
+}
+
+/* A photograph whose pixel size is not recorded still must never be stretched:
+   read its real width from the image itself and cap the plate at that. */
+function fitPlates(root) {
+  (root || document).querySelectorAll('.gallery-works > .plate').forEach((a) => {
+    if (a.style.maxWidth) return;
+    const img = a.querySelector('img');
+    if (!img) return;
+    const apply = () => { if (img.naturalWidth) a.style.maxWidth = `${img.naturalWidth + 42}px`; };
+    if (img.complete && img.naturalWidth) apply();
+    else img.addEventListener('load', apply, { once: true });
+  });
 }
 
 function viewRooms() {
@@ -1978,7 +2035,7 @@ function viewWork(id) {
   return `<div class="wrap">
     <div class="crumb"><a href="#/works">← ${t('worksTitle')}</a><span aria-hidden="true">/</span><span>${esc(heading)}</span></div>
     <figure class="work-figure">
-      ${w.photoId ? `<div class="work-frame" style="max-width:${((photoById(w.photoId) || {}).w || 0) + 46}px"><img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" /></div>` : `<div class="empty">${t('noPhotos')}</div>`}
+      ${w.photoId ? `<div class="work-frame"${(photoById(w.photoId) || {}).w ? ` style="max-width:${(photoById(w.photoId) || {}).w + 46}px"` : ''}><img src="${photoURL(w.photoId, false)}" alt="${esc(workTitle(w))}" /></div>` : `<div class="empty">${t('noPhotos')}</div>`}
       <figcaption class="work-caption">
         ${workTitle(w) ? `<div class="wc-title">${esc(workTitle(w))}</div>` : ''}
         ${meta ? `<div class="wc-meta">${esc(meta)}</div>` : ''}

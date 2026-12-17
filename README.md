@@ -150,3 +150,21 @@ for every work so the set reads as one hang. That is CSS only, in
 The photographs themselves are not touched: each file is the original frame
 cropped down to the canvas and saved at its own pixel size. No colour grading,
 no sharpening, no resizing. Small works hang small and are never scaled up.
+
+## Where the content lives
+
+`data/archive.json` is the one source of truth for the whole archive: the
+series, people, evenings, songs, paintings, rooms and the list of photographs.
+The page fetches it at boot, and when the file's bytes differ from the copy the
+browser last saw, the browser's copy is replaced. So the way to change anything
+is to edit that file and commit it: GitHub Pages serves it, every visitor gets
+the new version on their next load, and there is no server, no account and no
+token anywhere.
+
+Edits made in the page itself are drafts. They stay in that browser until they
+are exported from `#/data` and committed, and if the file changes while a draft
+exists, the draft is kept and offered back on that page rather than thrown away.
+
+A painting needs a photograph already in `media/` and an entry in the file with
+`src` pointing at it. No pixel size is required: the page reads the image's own
+width and never shows it larger than that.

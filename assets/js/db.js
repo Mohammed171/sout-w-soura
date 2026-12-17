@@ -54,7 +54,15 @@ async function tx(store, mode, fn) {
 
 export const getAll = (store) => tx(store, 'readonly', (s) => s.getAll());
 export const getOne = (store, id) => tx(store, 'readonly', (s) => s.get(id));
-export const put = (store, rec) => tx(store, 'readwrite', (s) => s.put(rec));
+const putRaw = (store, rec) => tx(store, 'readwrite', (s) => s.put(rec));
+
+/* Anything written to a content store is a local draft until it is exported
+   and committed, so the loader knows not to throw it away silently. */
+export async function put(store, rec) {
+  const out = await putRaw(store, rec);
+  if (store !== 'meta') await putRaw('meta', { k: 'dirty', v: 1 });
+  return out;
+}
 export const del = (store, id) => tx(store, 'readwrite', (s) => s.delete(id));
 
 export async function clearStore(store) {

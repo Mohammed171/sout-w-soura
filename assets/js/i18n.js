@@ -8,7 +8,7 @@ const T = {
   navData: ['النسخ والبيانات', 'Data'],
   addEdition: ['+ أمسية', '+ Evening'],
   menu: ['القائمة', 'Menu'],
-  footLine: ['مشروع فرقة ولوحات لمحمد عبداللا. كل ما في هذا الأرشيف يُحفظ في متصفحك وحده.', 'A band and painting project by Mohamed Abdella. Everything in this archive lives in your browser only.'],
+  footLine: ['مشروع فرقة ولوحات لمحمد عبداللا.', 'A band and painting project by Mohamed Abdella.'],
   artist: ['لوحات', 'Paintings'],
 
   heroEyebrow: ['أرشيف الأمسيات', 'The evenings'],
