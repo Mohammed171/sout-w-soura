@@ -5,7 +5,7 @@
    photograph albums start empty. Mohamed fills them in from the app.
    Provenance for each line is written down in README.md. */
 
-export const SEED_VERSION = 7;
+export const SEED_VERSION = 8;
 
 export const SEED = {
   series: {
@@ -327,7 +327,7 @@ export const SEED = {
       titleEn: 'Rouh El Sett',
       textAr: '',
       textEn: '',
-      workIds: ['w-c10', 'w-c01', 'w-c02', 'w-c03', 'w-c04', 'w-c05', 'w-c06', 'w-c07', 'w-c08', 'w-c09', 'w-c11', 'w-c12', 'w-c13', 'w-c14', 'w-c15'],
+      workIds: ['w-c10', 'w-c08', 'w-c07', 'w-c09', 'w-c04', 'w-c02', 'w-c03', 'w-c06', 'w-c01', 'w-c05', 'w-c13', 'w-c12', 'w-c11', 'w-c14', 'w-c15'],
       photoIds: [],
       videos: [],
     },

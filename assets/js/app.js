@@ -168,7 +168,11 @@ async function seedIfNeeded() {
       else if (cur.w !== ph.w || cur.h !== ph.h) await put('photos', { ...cur, w: ph.w, h: ph.h });
     }
     for (const w of SEED.works || []) {
-      if (!(await getOne('works', w.id))) await put('works', w);
+      const cur = await getOne('works', w.id);
+      if (!cur) await put('works', w);
+      /* Only the layout flag travels; a title, a note or a photograph he
+         changed stays exactly as he left it. */
+      else if (!!cur.wide !== !!w.wide) await put('works', { ...cur, wide: !!w.wide });
     }
     for (const r of SEED.rooms || []) {
       if (!(await getOne('rooms', r.id))) await put('rooms', r);
@@ -182,7 +186,17 @@ async function seedIfNeeded() {
     }
     for (const seedRoom of SEED.rooms || []) {
       const cur = await getOne('rooms', seedRoom.id);
-      if (cur && (cur.workIds || []).some((id) => stale.includes(id))) {
+      if (!cur) continue;
+      if ((cur.workIds || []).some((id) => stale.includes(id))) {
+        await put('rooms', { ...cur, workIds: seedRoom.workIds || [] });
+        continue;
+      }
+      /* Same paintings, and the order he is meant to see: the microphone
+         painting opens the room. Only touched when the set is unchanged, so
+         an arrangement he made himself is never overwritten. */
+      const a = [...(cur.workIds || [])].sort().join(',');
+      const b = [...(seedRoom.workIds || [])].sort().join(',');
+      if (a === b && (cur.workIds || []).join(',') !== (seedRoom.workIds || []).join(',')) {
         await put('rooms', { ...cur, workIds: seedRoom.workIds || [] });
       }
     }
