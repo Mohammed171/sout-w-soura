@@ -187,7 +187,9 @@ async function applyArchive(data, mark) {
 async function loadArchive() {
   let text = null;
   try {
-    const res = await fetch(U(DATA_URL), { cache: 'no-cache' });
+    /* A unique query string per load: neither this browser nor GitHub's CDN can
+       answer from a copy older than the last commit. */
+    const res = await fetch(`${U(DATA_URL)}?v=${Date.now()}`, { cache: 'no-store' });
     if (res.ok) text = await res.text();
   } catch (e) { /* no network; this browser may still hold the archive */ }
   if (text) {
